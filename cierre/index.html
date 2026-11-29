@@ -190,13 +190,21 @@ button:disabled{opacity:.6}
   </div>
 
   <div id="a-hist">
+    <div class="tabs" style="margin-top:0">
+      <button type="button" class="tab-btn active" id="ht-caja">📊 Caja</button>
+      <button type="button" class="tab-btn" id="ht-cashea">💳 Cashea</button>
+    </div>
+    <label>Fecha del cierre</label>
+    <div class="add-row">
+      <input type="date" id="hist-fecha" style="flex:1">
+      <button type="button" class="btn-add" id="btn-hist-play">▶ Ver</button>
+    </div>
     <div class="resumen">
       <div>Cierres Bs<strong id="s-bs">0.00 Bs</strong></div>
       <div>Cierres $<strong id="s-usd">$0.00</strong></div>
       <div>Neto Cashea $<strong id="s-cas">$0.00</strong></div>
       <div>Faltantes<strong id="s-falt">0.00 Bs | $0.00</strong></div>
     </div>
-    <div class="filtros" id="filtros"></div>
     <div class="cards" id="tarjetas"></div>
   </div>
 
@@ -291,9 +299,11 @@ const f2 = n => (Number(n) || 0).toFixed(2);
 const show = (id, v) => $(id).classList.toggle("hidden", !v);
 const filaT = (l, v, b) => `<div class="t-row${b ? " t-bold" : ""}"><span>${l}</span><span>${v}</span></div>`;
 const hoy = () => new Date().toLocaleDateString("es-VE");
+const hoyISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const isoADmy = iso => { const p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : ""; };
 const toEmail = u => u.trim().toLowerCase().replace(/\s+/g, "") + DOMINIO;
 
-let perfil = null, cajas = [], hist = { cierres: [], cashea: [] }, filtro = "todos";
+let perfil = null, cajas = [], hist = { cierres: [], cashea: [] }, histTipo = "caja";
 let usuariosCache = [], claveUser = null;
 
 if (firebaseConfig.apiKey.startsWith("PEGAR")) { show("login", true); $("login-msg").textContent = "Falta pegar la configuración de Firebase en index.html"; }
@@ -514,15 +524,18 @@ async function cargarHist() {
   try {
     const [a, b] = await Promise.all([getDocs(query(collection(db, "cierres"), orderBy("creado", "desc"))), getDocs(query(collection(db, "cashea"), orderBy("creado", "desc")))]);
     hist.cierres = a.docs.map(d => ({ id: d.id, ...d.data() })); hist.cashea = b.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (!$("hist-fecha").value) $("hist-fecha").value = hoyISO();
     dibujar();
   } catch (e) { $("tarjetas").innerHTML = '<div class="vacio" style="color:red">Error al cargar: ' + esc(e.message) + "</div>"; }
 }
 const fFecha = r => (r.creado && r.creado.toDate ? r.creado.toDate().toLocaleString("es-VE") : r.fecha || "");
 function dibujar() {
-  $("filtros").innerHTML = ["todos", ...cajas.map(c => c.nombre), "cashea"].map(f => `<button type="button" class="filtro-btn${f === filtro ? " active" : ""}" data-f="${esc(f)}">${f === "todos" ? "Todos" : f === "cashea" ? "Solo Cashea" : esc(f)}</button>`).join("");
-  const porCaja = filtro !== "todos" && filtro !== "cashea";
-  const ci = filtro === "cashea" ? [] : hist.cierres.filter(r => !porCaja || r.caja === filtro);
-  const ca = hist.cashea.filter(r => !porCaja || r.caja === filtro);
+  const esCaja = histTipo === "caja";
+  $("ht-caja").classList.toggle("active", esCaja);
+  $("ht-cashea").classList.toggle("active", !esCaja);
+  const fecha = isoADmy($("hist-fecha").value);
+  const ci = esCaja ? hist.cierres.filter(r => (r.fecha || "") === fecha) : [];
+  const ca = esCaja ? [] : hist.cashea.filter(r => (r.fecha || "") === fecha);
   $("s-bs").innerText = f2(ci.reduce((s, r) => s + (+r.totalBs || 0), 0)) + " Bs";
   $("s-usd").innerText = "$" + f2(ci.reduce((s, r) => s + (+r.totalUsd || 0), 0));
   $("s-cas").innerText = "$" + f2(ca.reduce((s, r) => s + (+r.neto || 0), 0));
@@ -549,9 +562,12 @@ function dibujar() {
     <div class="card-grid"><div><span>Bruto:</span><b>$${f2(r.bruto)}</b></div><div><span>Comisión 4%:</span><b style="color:#c0392b">-$${f2(r.comision)}</b></div><div><span>Tasa:</span><b>${f2(r.tasa)} Bs</b></div><div><span>Neto Bs:</span><b>${f2(r.netoBs)} Bs</b></div></div>
     ${detalleCas(r)}
     <div class="card-bottom"><div class="card-tot">Neto: $${f2(r.neto)}</div><button type="button" class="btn-red" data-del="cashea" data-id="${r.id}">🗑️ Eliminar</button></div></div>`).join("");
-  $("tarjetas").innerHTML = h1 + h2 || '<div class="vacio">No hay registros en esta categoría.</div>';
+  $("tarjetas").innerHTML = h1 + h2 || '<div class="vacio">No hay registros de ese día en esta pestaña.</div>';
 }
-$("filtros").onclick = e => { const b = e.target.closest("[data-f]"); if (b) { filtro = b.dataset.f; dibujar(); } };
+$("ht-caja").onclick = () => { histTipo = "caja"; dibujar(); };
+$("ht-cashea").onclick = () => { histTipo = "cashea"; dibujar(); };
+$("btn-hist-play").onclick = () => { if (!$("hist-fecha").value) $("hist-fecha").value = hoyISO(); dibujar(); };
+$("hist-fecha").onchange = () => dibujar();
 $("tarjetas").onclick = async e => {
   const b = e.target.closest("[data-del]"); if (!b || !confirm("¿Seguro que deseas eliminar este registro permanentemente?")) return;
   try { await deleteDoc(doc(db, b.dataset.del, b.dataset.id)); } catch (er) { alert("Error: " + er.message); }
