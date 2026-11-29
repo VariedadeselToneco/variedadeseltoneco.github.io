@@ -78,6 +78,10 @@ button:disabled{opacity:.6}
 .falt-dif{text-align:right;color:var(--danger);font-size:13px;white-space:nowrap}
 .falt-dif.sobra{color:#b7791f}
 .falt-dif.ok{color:var(--success)}
+.modal-back{position:fixed;inset:0;background:rgba(21,67,96,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}
+.modal-box{background:#fff;border-radius:12px;padding:18px;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(0,0,0,.35);border-top:5px solid var(--accent)}
+.modal-box h3{margin:0 0 12px;color:var(--primary);font-size:17px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
 #ticket-print{display:none}
 @media print{
  body>*:not(#ticket-print){display:none!important}
@@ -156,8 +160,9 @@ button:disabled{opacity:.6}
 
   <div id="vista-cashea" class="hidden">
     <label>Agregar venta Cashea ($)</label>
-    <div class="add-row">
-      <input type="text" id="cashea-monto" inputmode="decimal" placeholder="Monto en $ (Ej. 25.00)">
+    <div class="add-row" style="flex-wrap:wrap">
+      <input type="text" id="cashea-monto" inputmode="decimal" placeholder="Monto en $" style="flex:1 1 110px">
+      <input type="text" id="cashea-tlf" inputmode="tel" placeholder="Teléfono 0414..." style="flex:1 1 130px">
       <button type="button" class="btn-add" id="btn-add-cashea">+ Agregar</button>
     </div>
     <div class="lista" id="cashea-lista"></div>
@@ -218,6 +223,18 @@ button:disabled{opacity:.6}
 </div>
 </div>
 
+<div id="modal-clave" class="modal-back hidden">
+  <div class="modal-box">
+    <h3 id="mc-titulo">Cambiar clave</h3>
+    <div class="form-group"><label>Nueva clave (mín. 6)</label><input type="text" id="mc-nueva" autocomplete="off"></div>
+    <div class="msg" id="mc-msg"></div>
+    <div class="modal-actions">
+      <button type="button" class="action-btn btn-gray mini" id="mc-cancelar">Cancelar</button>
+      <button type="button" class="action-btn btn-primary mini" id="mc-guardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <div id="ticket-print">
   <div class="t-center"><img src="logo.png" class="t-logo"><br><span class="t-bold">VARIEDADES EL TOÑECO</span><br><span>Duaca, Estado Lara</span><br><span id="p-titulo"></span></div>
   <div class="t-center" id="p-fecha"></div>
@@ -247,6 +264,24 @@ const firebaseConfig = {
 const DOMINIO = "@toneco.app";
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app), db = getFirestore(app);
+
+/* ---------- API ADMINISTRATIVA (Netlify) ----------
+   Elimina usuarios de verdad y cambia claves sin pedir la anterior.
+   Verifica en el servidor que quien llama sea administrador activo. */
+const API_ADMIN = "https://toneco-admin-api.netlify.app/.netlify/functions/admin-usuario";
+async function apiAdmin(cuerpo) {
+  const u = auth.currentUser;
+  if (!u) throw new Error("Sesión no válida. Vuelve a entrar.");
+  const token = await u.getIdToken();
+  const r = await fetch(API_ADMIN, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+    body: JSON.stringify(cuerpo)
+  });
+  let d = {}; try { d = await r.json(); } catch (_) {}
+  if (!r.ok) throw new Error(d.error || ("Error " + r.status));
+  return d;
+}
 const auth2 = getAuth(initializeApp(firebaseConfig, "sec")); // para crear usuarios sin cerrar tu sesión
 
 const $ = id => document.getElementById(id);
@@ -259,6 +294,7 @@ const hoy = () => new Date().toLocaleDateString("es-VE");
 const toEmail = u => u.trim().toLowerCase().replace(/\s+/g, "") + DOMINIO;
 
 let perfil = null, cajas = [], hist = { cierres: [], cashea: [] }, filtro = "todos";
+let usuariosCache = [], claveUser = null;
 
 if (firebaseConfig.apiKey.startsWith("PEGAR")) { show("login", true); $("login-msg").textContent = "Falta pegar la configuración de Firebase en index.html"; }
 
@@ -420,7 +456,7 @@ const setL = a => localStorage.setItem(keyC(), JSON.stringify(a));
 function renderCashea() {
   if (!perfil) return;
   const lista = getL(), tasa = numVal("tasa"); let bruto = 0;
-  $("cashea-lista").innerHTML = lista.length ? lista.map((it, i) => { bruto += it.monto; return `<div class="item"><span>${i + 1}. ${it.hora} — <b>$${f2(it.monto)}</b></span><button type="button" class="btn-del-item" data-i="${i}">✕</button></div>`; }).join("")
+  $("cashea-lista").innerHTML = lista.length ? lista.map((it, i) => { bruto += it.monto; return `<div class="item"><span>${i + 1}. ${it.hora} — <b>$${f2(it.monto)}</b>${it.tlf ? " · 📱 " + esc(it.tlf) : ""}</span><button type="button" class="btn-del-item" data-i="${i}">✕</button></div>`; }).join("")
     : '<div class="vacio">No hay ventas agregadas en esta caja hoy</div>';
   const comision = bruto * 0.04, netoUsd = bruto - comision, netoBs = netoUsd * tasa;
   $("c-bruto").innerText = f2(bruto); $("c-comision").innerText = f2(comision); $("c-neto-usd").innerText = f2(netoUsd); $("c-neto-bs").innerText = f2(netoBs);
@@ -432,17 +468,20 @@ $("cashea-lista").onclick = e => { const b = e.target.closest("[data-i]"); if (!
 function addCashea() {
   const m = parseFloat($("cashea-monto").value.replace(",", ".")) || 0;
   if (m <= 0) return alert("Ingrese un monto válido en $.");
-  const l = getL(); l.push({ hora: new Date().toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }), monto: m });
-  setL(l); $("cashea-monto").value = ""; $("cashea-monto").focus(); renderCashea();
+  const tlf = $("cashea-tlf").value.replace(/[^\d+]/g, "");
+  if (tlf.length < 7) return alert("Ingrese el teléfono del cliente que pagó con Cashea (Ej. 04141234567).");
+  const l = getL(); l.push({ hora: new Date().toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }), monto: m, tlf });
+  setL(l); $("cashea-monto").value = ""; $("cashea-tlf").value = ""; $("cashea-monto").focus(); renderCashea();
 }
 $("btn-add-cashea").onclick = addCashea;
 $("cashea-monto").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addCashea(); } };
+$("cashea-tlf").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addCashea(); } };
 
 $("btn-imprimir-cashea").onclick = () => {
   const c = renderCashea(); if (!c.lista.length) return alert("No hay montos de Cashea para imprimir.");
   $("p-titulo").innerText = "CIERRE DE CASHEA"; $("p-fecha").innerText = hoy();
   let h = filaT("Caja:", esc($("caja").value)) + filaT("Tasa:", f2(c.tasa) + " Bs/$") + '<div class="t-line"></div>';
-  c.lista.forEach((it, i) => (h += filaT(i + 1 + ". " + it.hora, "$" + f2(it.monto))));
+  c.lista.forEach((it, i) => (h += filaT(i + 1 + ". " + it.hora + (it.tlf ? " · " + it.tlf : ""), "$" + f2(it.monto))));
   h += '<div class="t-line"></div>' + filaT("Bruto ($):", "$" + f2(c.bruto)) + filaT("Comision (-4%):", "-$" + f2(c.comision)) + filaT("NETO ($):", "$" + f2(c.netoUsd), true) + filaT("NETO (Bs):", f2(c.netoBs) + " Bs", true);
   $("p-cuerpo").innerHTML = h; window.print();
 };
@@ -496,12 +535,19 @@ function dibujar() {
       ' <small>(sistema ' + f2(it.sistema || 0) + " / caja " + f2(it.caja || 0) + ")</small>"
     ).join(" · ") + "</div>";
   };
+  const detalleCas = r => {
+    const l = r.items || [];
+    if (!l.length) return "";
+    return '<div class="falt-det" style="color:#566573;background:#fbfcfc;border-color:#e5e8e8"><b>Ventas Cashea:</b><br>' +
+      l.map(it => esc(it.hora || "") + " — $" + f2(it.monto) + (it.tlf ? " · 📱 " + esc(it.tlf) : "")).join("<br>") + "</div>";
+  };
   const h1 = ci.map(r => `<div class="card"><div class="card-top"><span class="badge">${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${fFecha(r)} | Tasa: <b>${f2(r.tasa)}</b></span></div>
     <div class="card-grid"><div><span>Punto:</span><b>${f2(r.punto)} Bs</b></div><div><span>Efectivo:</span><b>${f2(r.bs)} Bs</b></div><div><span>Transf.:</span><b>${f2(r.transf)} Bs</b></div><div><span>Biopago:</span><b>${f2(r.biopago)} Bs</b></div><div><span>Cashea:</span><b>$${f2(r.cashea)}</b></div><div><span>Zelle:</span><b>$${f2(r.zelle)}</b></div><div><span>Faltante:</span><b style="color:#c0392b">${f2(r.faltBs || 0)} Bs | $${f2(r.faltUsd || 0)}</b></div></div>
     ${detalleFalt(r)}
     <div class="card-bottom"><div class="card-tot">${f2(r.totalBs)} Bs | $${f2(r.totalUsd)}</div><button type="button" class="btn-red" data-del="cierres" data-id="${r.id}">🗑️ Eliminar</button></div></div>`).join("");
   const h2 = ca.map(r => `<div class="card cas"><div class="card-top"><span class="badge">CASHEA • ${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${fFecha(r)} | Ventas: <b>${r.ventas}</b></span></div>
     <div class="card-grid"><div><span>Bruto:</span><b>$${f2(r.bruto)}</b></div><div><span>Comisión 4%:</span><b style="color:#c0392b">-$${f2(r.comision)}</b></div><div><span>Tasa:</span><b>${f2(r.tasa)} Bs</b></div><div><span>Neto Bs:</span><b>${f2(r.netoBs)} Bs</b></div></div>
+    ${detalleCas(r)}
     <div class="card-bottom"><div class="card-tot">Neto: $${f2(r.neto)}</div><button type="button" class="btn-red" data-del="cashea" data-id="${r.id}">🗑️ Eliminar</button></div></div>`).join("");
   $("tarjetas").innerHTML = h1 + h2 || '<div class="vacio">No hay registros en esta categoría.</div>';
 }
@@ -517,12 +563,61 @@ const opcionesCaja = sel => '<option value="">Todas / sin asignar</option>' + ca
 async function cargarUsuarios() {
   $("u-caja").innerHTML = opcionesCaja("");
   const s = await getDocs(collection(db, "usuarios"));
-  $("lista-usuarios").innerHTML = s.docs.map(d => { const u = d.data(), yo = d.id === perfil.uid;
+  usuariosCache = s.docs.map(d => ({ id: d.id, ...d.data() }));
+  $("lista-usuarios").innerHTML = usuariosCache.map(u => { const yo = u.id === perfil.uid;
     return `<div class="card"><div class="card-top"><span class="badge">${esc(u.nombre)}</span><span>usuario: <b>${esc(u.usuario)}</b> • ${u.rol === "admin" ? "admin" : "cajero"}${u.activo ? "" : " • <b style='color:#c0392b'>DESACTIVADO</b>"}</span></div>
-    <div class="card-bottom"><select data-caja-de="${d.id}">${opcionesCaja(u.caja)}</select>${yo ? "<span>(tú)</span>" : `<button type="button" class="btn-red" data-act="${d.id}" data-v="${u.activo ? 0 : 1}">${u.activo ? "Desactivar" : "Activar"}</button>`}</div></div>`; }).join("");
+    <label style="font-size:12px">Caja asignada</label>
+    <select data-caja-de="${u.id}" style="max-width:100%;margin-bottom:8px">${opcionesCaja(u.caja)}</select>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${yo ? '<span style="font-size:12px;font-weight:600;color:#566573">(tú)</span>' : ""}
+      <button type="button" class="btn-red" data-clave="${u.id}">🔑 Cambiar clave</button>
+      ${yo ? "" : `<button type="button" class="btn-red" data-act="${u.id}" data-v="${u.activo ? 0 : 1}">${u.activo ? "Desactivar" : "Activar"}</button>
+      <button type="button" class="btn-red" data-deluser="${u.id}">🗑️ Eliminar</button>`}
+    </div></div>`; }).join("");
 }
-$("lista-usuarios").onclick = async e => { const b = e.target.closest("[data-act]"); if (!b) return; await updateDoc(doc(db, "usuarios", b.dataset.act), { activo: b.dataset.v === "1" }); cargarUsuarios(); };
+$("lista-usuarios").onclick = async e => {
+  const k = e.target.closest("[data-clave]");
+  if (k) { const u = usuariosCache.find(x => x.id === k.dataset.clave); if (u) abrirModalClave(u); return; }
+  const del = e.target.closest("[data-deluser]");
+  if (del) {
+    const u = usuariosCache.find(x => x.id === del.dataset.deluser); if (!u) return;
+    if (u.rol === "admin" && usuariosCache.filter(x => x.rol === "admin" && x.id !== u.id).length === 0)
+      return alert("No puedes eliminar al único administrador.");
+    if (!confirm("¿Eliminar a " + u.nombre + "? No podrá volver a entrar.")) return;
+    if (!confirm("Confirma de nuevo: eliminar definitivamente a " + u.nombre + ". Los cierres ya guardados se conservan.")) return;
+    try { await apiAdmin({ accion: "eliminar", uid: u.id }); }
+    catch (er) { return alert(er.message || "No se pudo eliminar."); }
+    cargarUsuarios(); return;
+  }
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  await updateDoc(doc(db, "usuarios", b.dataset.act), { activo: b.dataset.v === "1" }); cargarUsuarios();
+};
 $("lista-usuarios").onchange = async e => { const id = e.target.dataset.cajaDe; if (id) await updateDoc(doc(db, "usuarios", id), { caja: e.target.value }); };
+
+/* Cambiar clave (el admin la cambia desde la app) */
+function abrirModalClave(u) {
+  claveUser = u;
+  $("mc-titulo").textContent = "Cambiar clave · " + u.nombre;
+  $("mc-nueva").value = ""; $("mc-actual").value = ""; $("mc-msg").textContent = "";
+  $("modal-clave").classList.remove("hidden"); $("mc-nueva").focus();
+}
+function cerrarModalClave() { $("modal-clave").classList.add("hidden"); claveUser = null; }
+$("mc-cancelar").onclick = cerrarModalClave;
+$("modal-clave").onclick = e => { if (e.target === $("modal-clave")) cerrarModalClave(); };
+$("mc-guardar").onclick = async () => {
+  if (!claveUser) return;
+  const nueva = $("mc-nueva").value, m = $("mc-msg"), btn = $("mc-guardar");
+  m.style.color = "var(--danger)";
+  if (nueva.length < 6) return (m.textContent = "La nueva clave debe tener al menos 6 caracteres.");
+  btn.disabled = true; m.textContent = "Guardando...";
+  try {
+    await apiAdmin({ accion: "clave", uid: claveUser.id, nueva });
+    m.style.color = "var(--success)"; m.textContent = "✅ Clave actualizada.";
+    setTimeout(cerrarModalClave, 900);
+  } catch (e) {
+    m.textContent = e.message || "No se pudo cambiar la clave.";
+  }
+  btn.disabled = false;
+};
 
 $("btn-crear-user").onclick = async function () {
   const nombre = $("u-nombre").value.trim(), usuario = $("u-user").value.trim().toLowerCase().replace(/\s+/g, ""), clave = $("u-pass").value, rol = $("u-rol").value, caja = $("u-caja").value;
@@ -537,7 +632,7 @@ $("btn-crear-user").onclick = async function () {
     await signOut(auth2);
     m.style.color = "var(--success)"; m.textContent = "✅ Usuario creado: " + usuario;
     ["u-nombre", "u-user", "u-pass"].forEach(i => ($(i).value = "")); cargarUsuarios();
-  } catch (e) { m.textContent = e.code === "auth/email-already-in-use" ? "Ese usuario ya existe." : "Error: " + e.message; }
+  } catch (e) { m.textContent = e.code === "auth/email-already-in-use" ? "Ese usuario ya está registrado (puede ser una cuenta eliminada). Usa otro nombre de usuario." : "Error: " + e.message; }
   this.disabled = false;
 };
 
