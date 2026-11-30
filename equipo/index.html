@@ -161,6 +161,7 @@ video.vid{width:100%;border-radius:14px;background:#000;display:block}
 <div class="modal" id="alModal" hidden></div>
 <div id="printArea"></div>
 
+<script src="../catalogo-categorias.js"></script>
 <script>
 /* =====================================================================
    CONFIGURACIÓN — aquí se agregan tareas, roles, límites y metas.
@@ -896,12 +897,22 @@ async function fbIniciar() {
   return FB;
 }
 function bs(v) { if (!LP || !LP.tasa) return '—'; const x = (+v || 0) * (LP ? LP.tasa : 0); return LP && LP.red ? Math.round(x).toLocaleString('es-VE') : x.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function catDe(x) { var c = String(x[4] || '').trim(); if (!c && window.catCatalogoDe) { try { c = window.catCatalogoDe(x[1]); } catch (e) {} } return c || ''; }
+function sinCodigo() { return !LP ? [] : LP.p.filter(x => !x[3].length && !(S.codPend || {})[x[0]]); }
 function infoLista() {
   if (!LP) return 'Cargando la lista desde GOA…';
-  const sin = LP.p.filter(x => !x[3].length && !(S.codPend || {})[x[0]]).length;
-  return `${LP.p.length} productos · tasa <b>${LP.tasa.toLocaleString('es-VE')}</b> Bs/$ · actualizada ${new Date(LP.t).toLocaleString('es-VE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` +
+  const total = LP.p.length, sin = sinCodigo().length, con = total - sin;
+  return `${total} productos · tasa <b>${LP.tasa.toLocaleString('es-VE')}</b> Bs/$ · actualizada ${new Date(LP.t).toLocaleString('es-VE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` +
     `<div class="mut" style="font-size:11px;margin-top:4px">Nube: ${FB_EST || 'conectando…'} · negocio: ${NEG || 'sin identificar'}</div>` +
-    `<div class="chips" style="margin:10px 0 0"><button class="chip ${view.pf !== 'sin' ? 'on' : ''}" data-pf="todos">Todos</button><button class="chip ${view.pf === 'sin' ? 'on' : ''}" data-pf="sin">⚠️ Sin código (${sin})</button></div>`;
+    `<div style="margin-top:9px"><b>🏷️ ${con} de ${total}</b> con código · <b style="color:#b45309">faltan ${sin}</b></div>` +
+    `<div class="chips" style="margin:8px 0 0"><button class="chip ${view.pf !== 'sin' ? 'on' : ''}" data-pf="todos">Todos</button><button class="chip ${view.pf === 'sin' ? 'on' : ''}" data-pf="sin">📋 Sin código (${sin})</button></div>` +
+    (sin ? `<div class="chips" style="margin:6px 0 0"><button class="chip" id="pSinWa" title="Enviar la lista por WhatsApp">📤 Compartir los ${sin} sin código</button></div>` : '');
+}
+function textoSinCodigo() {
+  const L = sinCodigo();
+  const lin = L.map(x => '• ' + x[1] + ' — $' + (+x[2]).toFixed(2) + ' (Bs ' + bs(x[2]) + ')');
+  return '📷 *Productos sin código de barra* — ' + OWNER.name + '\n' + lin.length + ' por escanear (hay ' + LP.p.length + ' en total).' +
+    '\n\n' + lin.join('\n') + '\n\nAl escanear y guardar, el código sube solo a GOA.';
 }
 function wPrecios() {
   fbIniciar().catch(() => { LP_ERR = 'Sin conexión. Cuando tengas internet se carga la lista.'; pintarLista(); });
@@ -967,18 +978,19 @@ function pintarLista() {
   const q = norm(view.pq).trim(), pal = q.split(/\s+/).filter(Boolean), pend = S.codPend || {};
   let L = LP.p;
   if (view.pf === 'sin') L = L.filter(x => !x[3].length && !pend[x[0]]);
-  if (pal.length) L = L.filter(x => { const t = norm(x[1]) + ' ' + x[3].join(' ').toLowerCase(); return pal.every(w => t.includes(w)); });
+  if (pal.length) L = L.filter(x => { const t = norm(x[1]) + ' ' + norm(catDe(x)) + ' ' + x[3].join(' ').toLowerCase(); return pal.every(w => t.includes(w)); });
   const exacto = q && LP.p.find(x => x[3].some(c => c.toLowerCase() === q));
   if (exacto) L = [exacto];
-  const tot = L.length; L = L.slice(0, 80);
+  const tot = L.length, max = view.pf === 'sin' ? 1000 : 80; L = L.slice(0, max);
   el.innerHTML = (tot ? L.map(x => {
-    const sin = !x[3].length, pc = pend[x[0]], hab = (S.habPend || {})[x[0]];
+    const sin = !x[3].length, pc = pend[x[0]], hab = (S.habPend || {})[x[0]], cat = catDe(x);
     return `<div class="prow ${sin && !pc ? 'sin' : ''}" ${sin && !pc ? `data-pc="${x[0]}"` : ''}><div class="pn"><b>${esc(x[1])}</b>` +
+      (cat ? `<small>🏷️ ${esc(cat)}</small>` : '') +
       (pc ? `<small class="pend">⏳ Código ${esc(pc)} enviado a GOA</small>` : sin ? `<button class="sinc" data-pc="${x[0]}">📷 Sin código · agregar ya</button>` : `<small>${x[3].map(esc).join(' · ')}</small>`) +
       (hab ? `<small class="pend">🏷️ Precio pedido · la PC lo imprime</small>` : '') +
       `</div><div class="pp"><b>$${(+x[2]).toFixed(2)}</b><span>Bs ${bs(x[2])}</span></div><button class="hbtn ${hab ? 'on' : ''}" data-hb="${x[0]}" title="Pedir precio para imprimir">🏷️</button></div>`;
   }).join('') : `<div class="empty">No encontré "${esc(view.pq || '')}".<br>Si el cliente lo pidió, anótalo en ✅ Checklist → 📋 Faltantes y pedidos.</div>`) +
-    (tot > 80 ? `<p class="mut" style="text-align:center;margin-top:10px">Mostrando 80 de ${tot}. Escribe más para encontrarlo.</p>` : '');
+    (tot > max ? `<p class="mut" style="text-align:center;margin-top:10px">Mostrando ${max} de ${tot}. Escribe más para encontrarlo.</p>` : '');
 }
 /* --- modal para agregar código --- */
 let codProd = null, scanner = null;
@@ -1167,6 +1179,7 @@ document.addEventListener('click', e => {
     if (b.dataset.addsec) { view.eqCheck.push({ s: 'Nueva sección', items: [''] }); render(); return; }
   }
   if (b.id === 'pScan') { escanear(c => { $('pq').value = c; view.pq = c; pintarLista(); }); return; }
+  if (b.id === 'pSinWa') { if (LP && sinCodigo().length) openWa(textoSinCodigo()); else toast('No hay productos sin código 🎉'); return; }
   if (b.id === 'cScan') { escanear(c => { $('cIn').value = c; guardarCodigo(); }); return; }
   if (b.id === 'cInv') { $('cIn').value = codigoInventado(); return; }
   if (b.id === 'cSave') { guardarCodigo(); return; }

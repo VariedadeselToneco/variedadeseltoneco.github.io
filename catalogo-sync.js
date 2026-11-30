@@ -1,13 +1,17 @@
-/* catalogo-sync.js - Sincroniza el catálogo con Google Sheets (Inventario, Mayor, Categorias) */
+/* catalogo-sync.js - Catálogo con los precios vivos de GOA.
+   - Productos y precios: Firestore `listas/toneco` (lo publica GOA solo, lectura pública).
+   - Categoría: la que manda GOA en la lista (x[4]); si no viene, el diccionario del
+     catálogo (catalogo-categorias.js); si tampoco, se agrupa en NUEVOS.
+   - Precio al mayor: pestaña Mayor del Google Sheet publicado (no vive en GOA). */
 (function () {
-  var BASE = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTnIxShBMRhOYPdlLhfik4Lz9vfCm3Aw_hpEgtGJNAmuD4fjEjbxEcHa4BMZBGQ642e0Nqx2LSM9cfV/pub';
-  var URL_INV = BASE + '?gid=0&single=true&output=csv';
-  var URL_MAYOR = BASE + '?gid=1972859874&single=true&output=csv';
-  var URL_CAT = BASE + '?gid=1495544104&single=true&output=csv';
+  var FS_KEY = 'AIzaSyDeWewWGToWWBaFbIhHq9zQCPjVAD37E5s';
+  var FS_URL = 'https://firestore.googleapis.com/v1/projects/goa-business-a308f/databases/(default)/documents/listas/toneco?key=' + FS_KEY;
+  var SHEET = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTnIxShBMRhOYPdlLhfik4Lz9vfCm3Aw_hpEgtGJNAmuD4fjEjbxEcHa4BMZBGQ642e0Nqx2LSM9cfV/pub';
+  var URL_MAYOR = SHEET + '?gid=1972859874&single=true&output=csv';
   var MAYOR = 'PRECIO AL MAYOR', NUEVOS = 'NUEVOS';
 
   function norm(s) {
-    return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+    return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
   }
   function num(s) {
     s = String(s == null ? '' : s).replace(/[^\d.,-]/g, '');
@@ -52,69 +56,90 @@
     }
     return null;
   }
-  function get(url) {
-    return fetch(url + '&t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(function (r) {
+  function tic(url) {
+    return url + (url.indexOf('?') > -1 ? '&' : '?') + 't=' + Math.floor(Date.now() / 60000);
+  }
+  function getJSON(url) {
+    return fetch(tic(url), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+  function getCSV(url) {
+    return fetch(tic(url), { cache: 'no-store' }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.text();
     }).then(parseCSV);
   }
-  function needPrecio(hs) {
-    var n = find(hs, 'NOMBRE', 'PRODUCTO', 'DESCRIP'), p = find(hs, 'MAXIMO', 'VENTA', 'PRECIO');
-    return n > -1 && p > -1 ? { n: n, p: p, e: find(hs, 'EXISTENCIA', 'STOCK', 'CANTIDAD') } : null;
+
+  /* Lista viva de GOA: {p:[[id,nombre,precioUS$,codigos,categoria],...], tasa, t} */
+  function leerFirestore(doc) {
+    var f = (doc && doc.fields) || {};
+    var raw = f.p && f.p.stringValue;
+    if (!raw) throw new Error('La lista de GOA no trae productos');
+    var p = JSON.parse(raw);
+    if (!Array.isArray(p) || !p.length) throw new Error('La lista de GOA está vacía');
+    return p;
   }
 
-  function sync() {
+  /* Categoría publicada por GOA (si es una de las del catálogo) o la del diccionario */
+  function catClave(valor, claves) {
+    var k = norm(valor);
+    return k && claves[k] && k !== norm(MAYOR) && k !== norm(NUEVOS) ? claves[k] : '';
+  }
+  function categoriaDe(nombre, catGoa, claves) {
+    var c = catClave(catGoa, claves);
+    if (c) return c;
+    try {
+      if (window.catCatalogoDe) c = catClave(window.catCatalogoDe(nombre), claves);
+    } catch (e) {}
+    return c || '';
+  }
+
+  function productosDeGoa(lista, claves, idByName) {
+    var prods = [], seen = {};
+    lista.forEach(function (x) {
+      if (!Array.isArray(x)) return;
+      var name = String(x[1] || '').trim(), price = +x[2];
+      if (!name || !(price > 0)) return;
+      var key = norm(name);
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      prods.push({
+        id: idByName[key] || hid(key),
+        cat: categoriaDe(name, x[4], claves) || NUEVOS,
+        name: name,
+        price: Math.round(price * 100) / 100
+      });
+    });
+    return prods;
+  }
+
+  function sincronizar() {
     var grid = document.getElementById('categories-grid');
-    grid.innerHTML = '<p class="col-span-2 text-center text-slate-400 text-sm py-10">Cargando catálogo...</p>';
+    if (grid) grid.innerHTML = '<p class="col-span-2 text-center text-slate-400 text-sm py-10">Cargando catálogo...</p>';
 
     Promise.all([
-      get(URL_INV),
-      get(URL_MAYOR).catch(function () { return null; }),
-      get(URL_CAT).catch(function () { return null; })
+      getJSON(FS_URL),
+      getCSV(URL_MAYOR).catch(function () { return null; })
     ]).then(function (res) {
-      var inv = res[0], may = res[1], cat = res[2];
+      var lista = leerFirestore(res[0]), may = res[1];
 
-      // Memoria de categorías: el catálogo anterior (por nombre)
-      var byName = {}, idByName = {}, catKeys = {};
-      initialProducts.forEach(function (p) {
-        idByName[norm(p.name)] = p.id;
-        if (p.cat !== MAYOR) byName[norm(p.name)] = p.cat;
-      });
-      Object.keys(categoriesData).forEach(function (k) { catKeys[norm(k)] = k; });
+      // Categorías válidas del catálogo (las que existen como tarjetas)
+      var claves = {};
+      Object.keys(categoriesData).forEach(function (k) { claves[norm(k)] = k; });
+      // Memoria de ids por nombre para conservar el carrito y los productos por peso
+      var idByName = {};
+      initialProducts.forEach(function (p) { if (p.cat !== MAYOR) idByName[norm(p.name)] = p.id; });
 
-      // Pestaña Categorias: Producto | Categoria | Peso
-      var pesoNames = {};
-      var tc = cat && table(cat, function (hs) {
-        var n = find(hs, 'PRODUCTO', 'NOMBRE'), k = find(hs, 'CATEGORIA');
-        return n > -1 && k > -1 ? { n: n, k: k, w: find(hs, 'PESO', 'KILO') } : null;
-      });
-      if (tc) tc.data.forEach(function (r) {
-        var key = norm(r[tc.c.n]);
-        if (!key) return;
-        var k = catKeys[norm(r[tc.c.k])];
-        if (k) byName[key] = k;
-        if (tc.c.w > -1 && /^(SI|S|1|X|KG|PESO)$/.test(norm(r[tc.c.w]))) pesoNames[key] = true;
-      });
+      var prods = productosDeGoa(lista, claves, idByName);
 
-      // Pestaña Inventario: solo existencia mayor que 0
-      var prods = [], seen = {};
-      var ti = table(inv, needPrecio);
-      if (ti) ti.data.forEach(function (r) {
-        var name = String(r[ti.c.n] || '').trim(), price = num(r[ti.c.p]);
-        if (!name || !(price > 0)) return;
-        if (ti.c.e > -1 && !(num(r[ti.c.e]) > 0)) return;
-        var key = norm(name);
-        if (seen[key]) return;
-        seen[key] = true;
-        var id = idByName[key] || hid(key);
-        if (pesoNames[key]) KG_IDS.add(id);
-        prods.push({ id: id, cat: byName[key] || NUEVOS, name: name, price: price });
-      });
-      if (!prods.length) throw new Error('Inventario vacío o sin columnas Nombre / Precio');
-
-      // Pestaña Mayor: Nombre | Precio
+      // Precio al mayor: sigue viviendo en el Google Sheet
       var mayor = null;
-      var tm = may && table(may, needPrecio);
+      var tm = may && table(may, function (hs) {
+        var n = find(hs, 'NOMBRE', 'PRODUCTO', 'DESCRIP'), p = find(hs, 'MAXIMO', 'VENTA', 'PRECIO');
+        return n > -1 && p > -1 ? { n: n, p: p } : null;
+      });
       if (tm) {
         mayor = [];
         tm.data.forEach(function (r) {
@@ -134,19 +159,25 @@
         var p = rawProducts.find(function (x) { return x.id === +id; });
         if (p) cart[id].product = p; else delete cart[id];
       });
+
+      try {
+        saveProductsToStorage();
+        localStorage.setItem('toneco_products_ver', CATALOG_VERSION);
+      } catch (e) {}
+
       populateAdminCategories();
       renderCategoriesGrid();
       updateCartUI();
       if (currentCategory && categoriesData[currentCategory]) selectCategory(currentCategory);
       else if (currentCategory) showCategoriesView();
-      console.log('Catálogo sincronizado:', prods.length, 'productos +', mayor.length, 'al mayor');
+      console.log('Catálogo sincronizado con GOA:', prods.length, 'productos +', mayor.length, 'al mayor');
     }).catch(function (e) {
-      console.warn('No se pudo sincronizar, se usa la lista guardada:', e);
+      console.warn('No se pudo sincronizar con GOA, se usa la lista guardada:', e);
       renderCategoriesGrid();
     });
   }
 
-  function start() { setTimeout(sync, 0); }
+  function start() { setTimeout(sincronizar, 0); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();
