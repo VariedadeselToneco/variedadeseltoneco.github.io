@@ -915,7 +915,7 @@ function textoSinCodigo() {
     '\n\n' + lin.join('\n') + '\n\nAl escanear y guardar, el código sube solo a GOA.';
 }
 function wPrecios() {
-  fbIniciar().catch(() => { LP_ERR = 'Sin conexión. Cuando tengas internet se carga la lista.'; pintarLista(); });
+  fbIniciar().then(() => { codColaPush().catch(() => {}); }).catch(() => { LP_ERR = 'Sin conexión. Cuando tengas internet se carga la lista.'; pintarLista(); });
   return `<div class="card"><h2>💲 Lista de precios</h2>
     <div class="pbus"><input type="text" id="pq" placeholder="🔎 Buscar producto o código" value="${esc(view.pq || '')}" autocomplete="off"><button id="pScan" title="Escanear">📷</button></div>
     <div class="mut" id="pInfo" style="margin-top:8px">${infoLista()}</div>
@@ -941,8 +941,8 @@ async function colaHabladoresPush(){
   for (const it of L) { await db.collection('negocios/' + NEG + '/habladores_pendientes').doc(it.id).set(it); colaQuitar(it.id); }
   if (view.tab === 'precios') pintarLista();
 }
-window.addEventListener('online', () => { if (FB) colaHabladoresPush().catch(() => {}); });
-setInterval(() => { try { if (colaHabladores().length && FB) colaHabladoresPush().catch(() => {}); } catch (e) {} }, 20000);
+window.addEventListener('online', () => { if (FB) { colaHabladoresPush().catch(() => {}); codColaPush().catch(() => {}); } });
+setInterval(() => { try { if (FB) { if (colaHabladores().length) colaHabladoresPush().catch(() => {}); if (codCola().length) codColaPush().catch(() => {}); } } catch (e) {} }, 20000);
 function escucharHabladores(db){
   if (_habUn || !NEG) return; _habUn = true;
   db.collection('negocios/' + NEG + '/habladores_pendientes').onSnapshot(qs => {
@@ -986,7 +986,7 @@ function pintarLista() {
     const sin = !x[3].length, pc = pend[x[0]], hab = (S.habPend || {})[x[0]], cat = catDe(x);
     return `<div class="prow ${sin && !pc ? 'sin' : ''}" ${sin && !pc ? `data-pc="${x[0]}"` : ''}><div class="pn"><b>${esc(x[1])}</b>` +
       (cat ? `<small>🏷️ ${esc(cat)}</small>` : '') +
-      (pc ? `<small class="pend">⏳ Código ${esc(pc)} enviado a GOA</small>` : sin ? `<button class="sinc" data-pc="${x[0]}">📷 Sin código · agregar ya</button>` : `<small>${x[3].map(esc).join(' · ')}</small>`) +
+      (pc ? `<small class="pend">⏳ Código ${esc(pc)} en espera de GOA</small>` : sin ? `<button class="sinc" data-pc="${x[0]}">📷 Sin código · agregar ya</button>` : `<small>${x[3].map(esc).join(' · ')}</small>`) +
       (hab ? `<small class="pend">🏷️ Precio pedido · la PC lo imprime</small>` : '') +
       `</div><div class="pp"><b>$${(+x[2]).toFixed(2)}</b><span>Bs ${bs(x[2])}</span></div><button class="hbtn ${hab ? 'on' : ''}" data-hb="${x[0]}" title="Pedir precio para imprimir">🏷️</button></div>`;
   }).join('') : `<div class="empty">No encontré "${esc(view.pq || '')}".<br>Si el cliente lo pidió, anótalo en ✅ Checklist → 📋 Faltantes y pedidos.</div>`) +
@@ -1018,6 +1018,21 @@ function codigoInventado() {
   while (usados.has('T' + String(n).padStart(4, '0'))) n++;
   return 'T' + String(n).padStart(4, '0');
 }
+/* --- cola de códigos: si no hay internet, se guardan y suben solos al volver --- */
+function codCola() { try { return JSON.parse(localStorage.getItem('goa_cod_cola') || '[]') || []; } catch (e) { return []; } }
+function codColaGuardar(L) { try { localStorage.setItem('goa_cod_cola', JSON.stringify(L)); } catch (e) {} }
+function codColaAgregar(it) { const L = codCola(); if (!L.some(x => x.p === it.p && x.c === it.c)) { L.push(it); codColaGuardar(L); } }
+function codColaQuitar(it) { codColaGuardar(codCola().filter(x => !(x.p === it.p && x.c === it.c))); }
+async function codColaPush() {
+  const L = codCola(); if (!L.length) return;
+  const db = await fbIniciar();
+  for (const it of L) {
+    try { await db.collection('listas/' + LISTA_ID + '/codigos').add({ p: it.p, c: it.c, w: it.w, t: firebase.firestore.FieldValue.serverTimestamp() }); }
+    catch (e) { return; }
+    codColaQuitar(it);
+  }
+  if (view.tab === 'precios') { const inf = $('pInfo'); if (inf) inf.innerHTML = infoLista(); pintarLista(); }
+}
 async function guardarCodigo() {
   const x = codProd, c = ($('cIn') || {}).value ? $('cIn').value.trim() : '';
   if (!x) return; if (!c) { toast('Escanea o escribe el código'); return; }
@@ -1026,13 +1041,18 @@ async function guardarCodigo() {
   const otro = LP.p.find(q => q !== x && q[3].some(k => k.toLowerCase() === cl)) || (pe && LP.p.find(q => q[0] === pe[0]));
   if (otro || pe) { toast('⚠️ Ese código ya lo tiene: ' + (otro ? otro[1] : 'otro producto')); return; }
   const quien = view.mode === 'owner' ? OWNER.name : (TEAM[S.me] ? TEAM[S.me].name : 'Equipo');
-  try {
-    const db = await fbIniciar();
-    db.collection('listas/' + LISTA_ID + '/codigos').add({ p: x[0], c, w: quien, t: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => toast('⚠️ No se pudo enviar. Revisa tu internet.'));
-  } catch (e) { toast('⚠️ Sin conexión: no se pudo enviar'); return; }
+  const item = { p: x[0], c: c, w: quien };
   S.codPend = S.codPend || {}; S.codPend[x[0]] = c;
   if (view.mode === 'worker' && S.me) { S.codN = S.codN || {}; const k = S.me + '|' + hoy(); S.codN[k] = (S.codN[k] || 0) + 1; }
-  save(); cerrarCodigo(); toast('✅ Código guardado. GOA lo agrega solo.');
+  save(); cerrarCodigo();
+  try {
+    const db = await fbIniciar();
+    await db.collection('listas/' + LISTA_ID + '/codigos').add({ p: item.p, c: item.c, w: item.w, t: firebase.firestore.FieldValue.serverTimestamp() });
+    toast('✅ Código guardado. GOA lo agrega solo.');
+  } catch (e) {
+    codColaAgregar(item);
+    toast('⚠️ Sin internet: el código queda en cola y sube solo.');
+  }
   const inf = $('pInfo'); if (inf) inf.innerHTML = infoLista(); pintarLista();
 }
 function codHoy(w) { return (S.codN && S.codN[w + '|' + hoy()]) || 0; }
