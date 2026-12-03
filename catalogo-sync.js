@@ -172,6 +172,7 @@
         localStorage.setItem('toneco_products_ver', CATALOG_VERSION);
       } catch (e) {}
 
+      avisarCambios(prods);
       populateAdminCategories();
       renderCategoriesGrid();
       updateCartUI();
@@ -182,6 +183,31 @@
       console.warn('No se pudo sincronizar con GOA, se usa la lista guardada:', e);
       renderCategoriesGrid();
     });
+  }
+
+  /* Aviso "Catálogo actualizado": compara con lo que el cliente vio la última vez */
+  function avisarCambios(prods) {
+    try {
+      var KEY = 'toneco_visto', antes = JSON.parse(localStorage.getItem(KEY) || 'null'), ahora = {};
+      prods.forEach(function (p) { ahora[norm(p.name)] = Math.round(p.price * 100); });
+      localStorage.setItem(KEY, JSON.stringify(ahora));
+      if (!antes) return;
+      var nuevos = 0, precios = 0;
+      Object.keys(ahora).forEach(function (k) {
+        if (!(k in antes)) nuevos++; else if (antes[k] !== ahora[k]) precios++;
+      });
+      if (!nuevos && !precios) return;
+      var t = [];
+      if (nuevos) t.push(nuevos + (nuevos === 1 ? ' producto nuevo' : ' productos nuevos'));
+      if (precios) t.push(precios + (precios === 1 ? ' precio actualizado' : ' precios actualizados'));
+      var d = document.createElement('div');
+      d.setAttribute('role', 'status');
+      d.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:60;max-width:92vw;background:linear-gradient(90deg,#317baa,#f59e0b);color:#fff;padding:10px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);font:600 14px/1.35 system-ui,sans-serif;text-align:center;transition:opacity .4s';
+      d.innerHTML = '🆕 <b>Catálogo actualizado</b><br><span style="font-weight:500;font-size:13px">' + t.join(' · ') + '</span>';
+      d.onclick = function () { d.remove(); };
+      document.body.appendChild(d);
+      setTimeout(function () { d.style.opacity = '0'; setTimeout(function () { d.remove(); }, 450); }, 7000);
+    } catch (e) {}
   }
 
   function start() { setTimeout(sincronizar, 0); }
