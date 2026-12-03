@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1f3a">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" id="mfLink" href="manifest.webmanifest">
+<script>if (/[?&]admin=1/.test(location.search)) document.getElementById('mfLink').href = 'manifest-admin.webmanifest';</script>
 <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -1490,6 +1491,9 @@ const CORREO_DUENO = 'goabusinessvzla@gmail.com';
 function esCuentaDueno(u) { return !!(u && !u.isAnonymous && u.emailVerified && String(u.email || '').toLowerCase() === CORREO_DUENO); }
 function revisarDueno() {
   const u = FB_AUTH && FB_AUTH.currentUser;
+  if (esCuentaDueno(u) && (!S.owner || view.mode !== 'owner') && (S.owner || /[?&]admin=1/.test(location.search) || !S.me)) {
+    S.owner = true; save(); view = { mode: 'owner', tab: 'reps' }; render(); return;
+  }
   if (S.owner && FB_AUTH && !esCuentaDueno(u)) {
     S.owner = false; save();
     if (view.mode === 'owner') { view = { mode: null, tab: 'check' }; render(); }
