@@ -29,7 +29,7 @@ button{font:inherit;cursor:pointer}
 .top h1{font-size:19px;margin:0;line-height:1.2}
 .top h1 small{display:block;font-size:12px;color:var(--gold2);font-weight:600}
 .who{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:10px;padding:8px 12px;font-weight:800;font-size:13px}
-.tabs{display:flex;gap:4px;margin-top:12px;overflow-x:auto;scrollbar-width:none}
+.tabs{display:flex;gap:4px;margin-top:12px;overflow-x:auto;scrollbar-width:none;scroll-behavior:smooth;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 34px),transparent);padding-right:26px}
 .tabs::-webkit-scrollbar{display:none}
 .tab{flex:1;min-width:max-content;background:none;border:0;color:#cbd5e1;padding:10px 6px;font-weight:800;font-size:13px;border-bottom:3px solid transparent;white-space:nowrap}
 .tab.on{color:#fff;border-color:var(--gold)}
@@ -58,7 +58,7 @@ main{padding:14px 14px 0;max-width:640px;margin:0 auto}
 .hoyrow button{border:0;border-radius:10px;padding:8px 12px;font-weight:800;background:#16a34a;color:#fff}
 ul.lst{margin:0;padding-left:20px;line-height:1.5;font-size:15px}
 ul.lst li{margin-bottom:6px}
-textarea,input[type=text],input[type=password],input[type=tel],select{width:100%;border:2px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:16px;background:#fff;color:var(--txt)}
+textarea,input:not([type]),input[type=text],input[type=password],input[type=tel],input[type=number],input[type=date],input[type=time],select{width:100%;border:2px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:16px;background:#fff;color:var(--txt)}
 textarea{min-height:90px;resize:vertical}
 .btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-weight:900;font-size:16px;margin-top:10px}
 .btn.wa{background:#16a34a;color:#fff}
@@ -131,12 +131,66 @@ video.vid{width:100%;border-radius:14px;background:#000;display:block}
 .fila .n small{display:block;color:var(--mut);font-size:12px}
 .fila .v{font-weight:900;font-size:17px}
 .bigp{font-size:46px;font-weight:900;line-height:1;margin:6px 0}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:99;max-width:90%;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
-.toast.on{opacity:1}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:rgba(15,23,42,.92);backdrop-filter:blur(8px);color:#fff;padding:10px 16px;border-radius:999px;font-weight:700;font-size:14px;z-index:99;max-width:88%;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 8px 24px rgba(15,23,42,.25)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 4px}
 .days div{text-align:center;font-size:11px;color:var(--mut)}
 .days b{display:block;margin-top:3px;border-radius:8px;padding:6px 0;color:#fff;font-size:12px}
 #printArea{display:none}
+
+/* ===== Nuevo: editor de equipo, reuniones, actividad y avisos ===== */
+label.mut{display:block;margin:12px 0 6px;font-weight:700;font-size:13px}
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.dos>div{min-width:0}
+input[type=date],input[type=time]{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;min-height:50px}
+.av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:18px;flex:none}
+.av.big{width:56px;height:56px;font-size:24px;box-shadow:0 6px 16px rgba(15,23,42,.18)}
+.eq-pick{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.eq-pick button{flex:1;min-width:92px;display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid var(--line);background:#fff;border-radius:16px;padding:12px 6px;font-weight:800;font-size:15px;transition:all .15s}
+.eq-pick button small{font-size:11px;color:var(--mut);font-weight:600;text-align:center;line-height:1.2}
+.eq-pick button.on{border-color:var(--navy);background:#eef2ff;box-shadow:0 6px 16px rgba(11,31,58,.15);transform:translateY(-1px)}
+.perfil-ed{background:linear-gradient(180deg,#f5f8ff,#fff 70%)}
+.pf-head{display:flex;gap:12px;align-items:center}.pf-head b{display:block;font-size:20px}
+.cnt{display:inline-block;background:#e2e8f0;color:#334155;border-radius:99px;font-size:12px;padding:2px 9px;margin-left:4px;vertical-align:middle}
+.lst-ed{display:grid;gap:8px}.lst-ed .li-ed{margin:0}
+.li-ed{display:flex;gap:6px;align-items:flex-start;background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 10px;margin:6px 0;transition:border-color .15s}
+.li-ed:focus-within{border-color:#93c5fd;background:#fff;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.lim .li-ed{background:#fff7f7;border-color:#fde2e2}
+.li-ed .ico{font-size:15px;padding-top:9px;flex:none}
+.li-ed textarea{min-height:38px;border:0;background:transparent;padding:8px 4px;font-size:15px;line-height:1.35;resize:none;overflow:hidden;border-radius:8px}
+.li-ed textarea:focus{outline:none}
+.x{flex:none;border:0;background:#fee2e2;color:#b91c1c;border-radius:10px;width:32px;height:32px;font-weight:800;margin-top:3px}
+.add-ed{border:2px dashed #cbd5e1;background:transparent;color:var(--navy);border-radius:12px;padding:10px 14px;font-weight:800;margin-top:4px}
+.sec-ed{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;margin:10px 0;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.sec-h{display:flex;gap:6px;align-items:center}.sec-h input{flex:1;border:0!important;background:transparent!important;font-weight:900;font-size:16px;padding:6px 4px!important}
+.btn.rojo{background:linear-gradient(135deg,#dc2626,#f97316);color:#fff;box-shadow:0 8px 22px rgba(220,38,38,.3)}
+.pinwarn{border:2px solid #fca5a5;background:linear-gradient(160deg,#fff1f2,#fff 60%)}
+.vivo{font-size:11px;color:#16a34a;font-weight:800;margin-left:6px;animation:parp 1.6s infinite}
+@keyframes parp{50%{opacity:.3}}
+.actw{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}
+.actw:last-of-type{border-bottom:0}
+.actb{flex:1;min-width:0}.actb b{font-size:16px}
+.chev{color:var(--mut);font-size:14px;padding-top:4px}
+.st{display:block;font-size:13px;color:var(--mut);font-weight:700;margin:2px 0}.st.on{color:#16a34a}.st.off{color:#94a3b8}
+.leyo{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.leyo i{font-style:normal;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:#f1f5f9;color:#94a3b8}
+.leyo i.si{background:#dcfce7;color:#166534}
+.obsst{display:inline-block;margin-top:6px;font-size:12px;font-weight:800;padding:4px 10px;border-radius:10px}
+.obsst.no{background:#fef3c7;color:#92400e}.obsst.si{background:#dcfce7;color:#166534}
+.tl{list-style:none;margin:10px 0 0;padding:0 0 0 14px;border-left:2px solid #e2e8f0}
+.tl li{font-size:13px;padding:4px 0;position:relative}
+.tl li:before{content:'';position:absolute;left:-19px;top:10px;width:8px;height:8px;border-radius:50%;background:#94a3b8;box-shadow:0 0 0 3px #fff}
+.tl time{display:inline-block;min-width:66px;color:var(--mut);font-weight:700}
+.reuC{background:linear-gradient(160deg,#fff7ed,#fff 55%)}
+.modal .reuM{background:linear-gradient(160deg,#fee2e2,#fff 55%);border:4px solid #dc2626;animation:sac .6s infinite alternate}
+@keyframes sac{to{box-shadow:0 0 0 14px rgba(220,38,38,.22)}}
+.reuM .campana{font-size:74px;line-height:1;animation:ring .5s infinite;display:inline-block}
+@keyframes ring{0%,100%{transform:rotate(-16deg)}50%{transform:rotate(16deg)}}
+.reuM .cuando{font-size:28px!important;font-weight:900;color:#dc2626!important;margin:6px 0 8px!important}
+.modal .obsM{background:linear-gradient(160deg,#fff7d6,#fff 60%)}
+.obsM .txt{background:#fffbeb;border-left:4px solid var(--gold);border-radius:0 12px 12px 0;padding:12px 14px;text-align:left;font-size:17px;line-height:1.45;margin:10px 0}
+.avb{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#0b1f3a,#1e3a8a);color:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 8px 20px rgba(30,58,138,.25)}
+.avb b{display:block;font-size:16px}.avb span{font-size:13px;color:#c7d2fe;line-height:1.3;display:block}
+.avb button{flex:none;border:0;border-radius:12px;background:var(--gold);color:#1f2937;font-weight:900;padding:11px 14px}
 @media print{
   @page{size:80mm auto;margin:3mm}
   body{background:#fff;padding:0}
@@ -448,7 +502,7 @@ function itemsOf(w) {
 }
 function textOf(w, id) { const it = itemsOf(w).find(x => x.id === id); return it ? it.t : '(tarea cambiada)'; }
 function color(p) { return p >= 90 ? '#16a34a' : p >= 70 ? '#ca8a04' : '#dc2626'; }
-function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1900); }
 function enc(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function dec(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return JSON.parse(decodeURIComponent(escape(atob(s)))); }
 function pageUrl() { return location.href.split('#')[0].split('?')[0]; }
@@ -471,7 +525,7 @@ function importarDesdeEnlace() {
         save();
         res = { kind: 'r', msg: 'Reporte de ' + TEAM[r.w].name + ' guardado ✅' };
       }
-    } else if (h.startsWith('#m=')) { res = importarMeta(h); } else if (h.startsWith('#m=')) { res = importarMeta(h); } else if (h.startsWith('#o=')) {
+    } else if (h.startsWith('#m=')) { res = importarMeta(h); } else if (h.startsWith('#o=')) {
       const o = dec(h.slice(3));
       if (o && TEAM[o.w] && o.t) {
         S.obs[o.w] = S.obs[o.w] || [];
@@ -491,14 +545,14 @@ function importarDesdeEnlace() {
 let view = { mode: null, tab: 'check' };   // mode: 'worker' | 'owner' | null
 
 function render() {
-  setTimeout(revisarAlarmas, 0);
+  setTimeout(() => { revisarAlarmas(); posRender(); }, 0);
   const main = $('main'), tabs = $('tabs'), who = $('whoBtn');
   if (view.mode === 'owner') {
     $('hTitle').innerHTML = 'Panel de ' + esc(OWNER.name) + '<small>' + esc(STORE) + '</small>';
     who.hidden = false; who.textContent = 'Salir';
-    tabs.innerHTML = [['reps', '📥 Reportes'], ['ped', '📋 Pedidos'], ['precios', '💲 Precios'], ['metas', '🎯 Metas'], ['eval', '📊 Evaluación'], ['obs', '✍️ Observación'], ['equipo', '⚙️ Equipo']]
+    tabs.innerHTML = [['reps', '📥 Reportes'], ['reu', '📣 Reunión'], ['ped', '📋 Pedidos'], ['precios', '💲 Precios'], ['metas', '🎯 Metas'], ['eval', '📊 Evaluación'], ['obs', '✍️ Observación'], ['equipo', '⚙️ Equipo']]
       .map(([k, l]) => `<button class="tab ${view.tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('');
-    main.innerHTML = view.tab === 'metas' ? ownerMetas() : view.tab === 'eval' ? ownerEval() : view.tab === 'obs' ? ownerObs() : view.tab === 'ped' ? ownerPed() : view.tab === 'precios' ? wPrecios() : view.tab === 'equipo' ? ownerEquipo() : ownerReps();
+    main.innerHTML = view.tab === 'reu' ? ownerReu() : view.tab === 'metas' ? ownerMetas() : view.tab === 'eval' ? ownerEval() : view.tab === 'obs' ? ownerObs() : view.tab === 'ped' ? ownerPed() : view.tab === 'precios' ? wPrecios() : view.tab === 'equipo' ? ownerEquipo() : ownerReps();
     if (view.tab === 'precios') pintarLista();
   } else if (view.mode === 'worker' && S.me && TEAM[S.me]) {
     const t = TEAM[S.me];
@@ -531,7 +585,7 @@ function wCheck() {
   const items = itemsOf(S.me), st = dayState();
   const done = items.filter(i => st.done.includes(i.id)).length, p = Math.round(done / items.length * 100);
   const vistos = (S.vistos && S.vistos[S.me]) || [], tabsLeer = (TEAM[S.me].caja ? ['fact'] : []).concat(['auto', 'precios', 'rol', 'metas', 'obs']), falta = tabsLeer.filter(x => !vistos.includes(x));
-  let html = metaVentaHtml(S.me) + (falta.length ? `<div class="alerta"><b class="big">⚠️ ¡LEE TODO!</b>
+  let html = avisosBanner() + metaVentaHtml(S.me) + (falta.length ? `<div class="alerta"><b class="big">⚠️ ¡LEE TODO!</b>
 
     <p>Esta app tiene <b>${tabsLeer.length + 1} pestañas</b> arriba: ✅ Checklist${TEAM[S.me].caja ? ', 📘 Facturar' : ''}, 💲 Precios, 👤 Mi rol, 🎯 Metas y 📝 Observaciones. Ábrelas todas y léelas completas.</p>
     <div class="go">${TEAM[S.me].caja ? `<button data-t="fact" class="${vistos.includes('fact') ? 'ok' : ''}">📘 Facturar</button>` : ''}<button data-t="precios" class="${vistos.includes('precios') ? 'ok' : ''}">💲 Precios</button><button data-t="auto" class="${vistos.includes('auto') ? 'ok' : ''}">📊 Autoeval.</button><button data-t="rol" class="${vistos.includes('rol') ? 'ok' : ''}">👤 Mi rol</button><button data-t="metas" class="${vistos.includes('metas') ? 'ok' : ''}">🎯 Metas</button><button data-t="obs" class="${vistos.includes('obs') ? 'ok' : ''}">📝 Observ.</button></div></div>` : '');
@@ -754,7 +808,13 @@ function revisarAlarmas() {
   const m = $('alModal'); if (!m) return;
   if (codProd || scanner) return;   // está abierto agregar código / escáner
   const t = view.mode === 'worker' && S.me && TEAM[S.me];
-  if (!t) { m.hidden = true; return; }
+  if (!t) { m.hidden = true; m.dataset.k = ''; callar(); return; }
+  const R = reunionPend();
+  if (R) { modalReunion(m, R); return; }
+  callar();
+  const O = obsNuevas();
+  if (O.length) { modalObs(m, O[0]); return; }
+  m.dataset.k = '';
   const alarmaOk = !(t.recordatorios || []).length || (S.alarma && S.alarma[S.me] === alarmaVer(S.me));
   if (alarmaOk) {
     if (!t.animo || (S.animo && S.animo[S.me] === hoy())) { m.hidden = true; return; }
@@ -1095,7 +1155,7 @@ async function escanear(alLeer) {
 /* ----- Dueño ----- */
 function ownerReps() {
   const wf = view.wf || 'all', L = S.reps.filter(r => wf === 'all' || r.w === wf);
-  let html = `<div class="chips"><button class="chip ${wf === 'all' ? 'on' : ''}" data-wf="all">Todos</button>` +
+  let html = (S.ownNube ? '' : pinCard()) + actCard() + `<div class="chips"><button class="chip ${wf === 'all' ? 'on' : ''}" data-wf="all">Todos</button>` +
     Object.entries(TEAM).map(([k, t]) => `<button class="chip ${wf === k ? 'on' : ''}" data-wf="${k}">${esc(t.name)}</button>`).join('') + `</div>`;
   html += `<div class="card"><h2>Hoy · ${fechaBonita(hoy())}</h2>` + Object.entries(TEAM).map(([k, t]) => {
     const r = S.reps.find(x => x.w === k && x.d === hoy());
@@ -1138,7 +1198,7 @@ function ownerEval() {
   const prev = S.evals.filter(x => x.w === w).slice(0, 6);
   return `<div class="chips">${Object.entries(TEAM).map(([k, t]) => `<button class="chip ${w === k ? 'on' : ''}" data-ew="${k}">${esc(t.name)}</button>`).join('')}</div>
   <div class="card"><h2>Semana de ${esc(TEAM[w].name)}</h2>
-    <label class="mut">Semana que termina el:</label><input type="text" id="efin" value="${fin}" inputmode="numeric" placeholder="AAAA-MM-DD">
+    <label class="mut">Semana que termina el:</label><input type="date" id="efin" value="${fin}">
     ${diasHtml({ dias: e.dias })}
     <p><b style="font-size:28px;color:${color(e.prom)}">${e.prom}%</b> <span class="mut">promedio · ${e.env} de 7 días enviados · ${nota}</span></p>
     <h3>Tareas que más se dejaron de hacer</h3>
@@ -1170,10 +1230,14 @@ function ownerObs() {
   const w = view.ow || Object.keys(TEAM)[0];
   return `<div class="chips">${Object.entries(TEAM).map(([k, t]) => `<button class="chip ${w === k ? 'on' : ''}" data-ow="${k}">${esc(t.name)}</button>`).join('')}</div>
   <div class="card"><h2>Observación para ${esc(TEAM[w].name)}</h2>
-    <p class="mut">Al guardar, le aparece sola en su pestaña de Observaciones. El WhatsApp es solo el aviso.</p>
+    <p class="mut">Al guardar, le suena un aviso en su teléfono y aquí abajo ves cuándo la leyó.</p>
     <textarea id="otext" placeholder="Ej: hoy la caja quedó muy ordenada, ¡bien! / Recuerda cortar los cartones de huevos al llegar."></textarea>
     <button class="btn pri" id="oSave">💾 Guardar para todos</button>
-    <button class="btn ghost" id="oSend">📤 Avisarle por WhatsApp</button></div>`;
+    <button class="btn ghost" id="oSend">📤 Avisarle por WhatsApp</button></div>` + obsHist(w);
+}
+function obsHist(w) {
+  const L = S.obs[w] || [], lei = (((S.act || {})[w]) || {}).obsL || {};
+  return `<div class="card"><h2>Historial de ${esc(TEAM[w].name)}</h2>` + (L.length ? L.slice(0, 20).map(o => { const t = lei[obsKey(o)]; return `<div class="obs"><small>${fechaBonita(o.f)} · ${t ? '<b style="color:#16a34a">✅ Leída' + (t > 1 ? ' ' + hm(t) : '') + '</b>' : '<b style="color:#b45309">⏳ Sin leer</b>'}</small>${esc(o.t).replace(/\n/g, '<br>')}</div>`; }).join('') : '<div class="empty">Todavía no le has dejado observaciones.</div>') + `</div>`;
 }
 
 /* =====================================================================
@@ -1246,7 +1310,7 @@ document.addEventListener('click', e => {
   if (b.id === 'oSend' || b.id === 'oSave') {
     const ow = view.ow || Object.keys(TEAM)[0], t = $('otext').value.trim();
     if (!t) { toast('Escribe la observación primero'); return; }
-    const o = { w: ow, f: hoy(), t };
+    const o = { id: 'o' + Date.now().toString(36), w: ow, f: hoy(), t };
     if (b.id === 'oSave') {
       S.obs[ow] = S.obs[ow] || [];
       if (!S.obs[ow].some(x => x.f === o.f && x.t === o.t)) S.obs[ow].unshift(o);
@@ -1271,6 +1335,7 @@ document.addEventListener('change', e => {
     if (done === items.length) toast('¡Todo listo! Ahora envía tu checklist 💪');
   }
   if (c.id === 'efin' && /^\d{4}-\d{2}-\d{2}$/.test(c.value)) { view.efin = c.value; render(); }
+  if ((c.id === 'mDesde' || c.id === 'mHasta') && view.mf) { view.mf[c.id === 'mDesde' ? 'desde' : 'hasta'] = c.value; }
   if (c.dataset && c.dataset.arol) {
     const k = S.me + '|' + lunesIso(hoy()), id = c.dataset.arol;
     S.autoRol = S.autoRol || {};
@@ -1350,12 +1415,20 @@ async function probarNube() {
 /* Aplica lo que llega de la nube sin borrar lo que el dueño esté escribiendo */
 function aplicarRemoto(d) {
   var cambio = false;
+  revisarPinRemoto(d.own);
+  if (d.reunion) { S.reunion = d.reunion; cambio = true; }
+  if (d.act) {
+    var antes = S.act || {};
+    if (view.mode === 'owner' && S.reunion) Object.keys(d.act).forEach(function(k){ var a = d.act[k], b = antes[k]; if (a && a.reu && a.reu.id === S.reunion.id && !(b && b.reu && b.reu.id === S.reunion.id) && TEAM[k]) toast('✅ ' + TEAM[k].name + ' confirmó la reunión'); });
+    S.act = d.act; cambio = true;
+  }
   if (d.team) { EQ_CFG = d.team; S.eq = d.team; aplicarEquipo(d.team); cambio = true; }
   if (d.metas) { S.metasX = d.metas; cambio = true; }
   if (d.obs) { S.obs = d.obs; cambio = true; }
   if (d.evPub) { S.evPub = d.evPub; cambio = true; }
   if (!cambio) return;
   save();
+  avisosRemotos();
   var ae = document.activeElement;
   if (!(ae && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(ae.tagName))) render();
 }
@@ -1387,53 +1460,6 @@ function eqCheckState(){
   }
   return view.eqCheck;
 }
-function ownerEquipo(){
-  var w = view.eqw || Object.keys(TEAM)[0], t = TEAM[w], chk = eqCheckState();
-  var h = '<div class="card"><h2>⚙️ Editar equipo</h2>'
-    + '<p class="mut">Esta es la lista de lo que le asignas. Ellos lo ven en su checklist normal.</p>'
-    + '<div class="chips">' + Object.keys(TEAM).map(function(k){ return '<button class="chip ' + (w === k ? 'on' : '') + '" data-eqw="' + k + '">' + esc(TEAM[k].name) + '</button>'; }).join('') + '</div>'
-    + '<label class="mut">Puesto</label><input id="eqPuesto" value="' + esc(t.puesto || '') + '">'
-    + '<label class="mut">Horario</label><input id="eqHorario" value="' + esc(t.horario || '') + '">'
-    + '<label class="mut">Misión</label><textarea id="eqMision" rows="3">' + esc(t.mision || '') + '</textarea>'
-    + '<label class="mut">Responsabilidades (una por línea)</label><textarea id="eqRol" rows="7">' + esc((t.rol || []).join('\n')) + '</textarea>'
-    + '<label class="mut">Límites (una por línea)</label><textarea id="eqLimites" rows="4">' + esc((t.limites || []).join('\n')) + '</textarea>'
-    + '</div>';
-
-  h += '<div class="card"><h2>✅ Lo que le asignas cada día</h2>';
-  chk.forEach(function(sec, si){
-    h += '<div style="background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0">'
-      + '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">'
-      + '<input data-sec="' + si + '" value="' + esc(sec.s) + '" style="font-weight:800;flex:1;border:0;background:transparent;font-size:15px;padding:4px">'
-      + '<button type="button" data-secdel="' + si + '" title="Quitar sección" style="border:0;background:#fee2e2;color:#b91c1c;border-radius:8px;width:30px;height:30px;font-weight:800">✕</button></div>';
-    (sec.items || []).forEach(function(it, ii){
-      var txt = Array.isArray(it) ? it[0] : it;
-      h += '<div style="display:flex;gap:6px;align-items:center;margin:4px 0">'
-        + '<input data-ci="' + si + '-' + ii + '" value="' + esc(txt) + '" placeholder="Tarea" style="flex:1;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:14px">'
-        + '<button type="button" data-del="' + si + '-' + ii + '" title="Quitar tarea" style="border:0;background:#fee2e2;color:#b91c1c;border-radius:8px;width:30px;height:30px;font-weight:800">✕</button></div>';
-    });
-    h += '<button type="button" data-add="' + si + '" style="border:0;background:#e2e8f0;color:#1e293b;border-radius:8px;padding:7px 12px;font-weight:800;font-size:13px;margin-top:4px">＋ tarea</button></div>';
-  });
-  h += '<button type="button" data-addsec="1" style="width:100%;border:1px dashed var(--line);background:transparent;color:var(--mut);border-radius:10px;padding:10px;font-weight:800;margin-top:6px">＋ sección</button>'
-    + '<button class="btn pri" style="margin-top:12px" onclick="guardarEquipo()">💾 Guardar para todos</button>'
-    + '<button class="btn ghost" id="eqTest" style="margin-top:8px">🔎 Probar conexión con la nube</button>'
-    + '<p class="mut" id="eqMsg" style="white-space:pre-wrap"></p></div>';
-  return h;
-}
-async function guardarEquipo(){
-  var w = view.eqw || Object.keys(TEAM)[0], t = TEAM[w];
-  t.puesto = $('eqPuesto').value.trim();
-  t.horario = $('eqHorario').value.trim();
-  t.mision = $('eqMision').value.trim();
-  t.rol = $('eqRol').value.split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
-  t.limites = $('eqLimites').value.split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
-  t.checklist = JSON.parse(JSON.stringify(view.eqCheck || t.checklist));
-  EQ_CFG = EQ_CFG || {};
-  EQ_CFG[w] = { puesto: t.puesto, horario: t.horario, mision: t.mision, rol: t.rol, limites: t.limites, checklist: t.checklist };
-  S.eq = EQ_CFG; save();
-  var ok = await publicar({ team: EQ_CFG });
-  var el = $('eqMsg');
-  if (el) el.textContent = ok ? '✅ Guardado. Les llega a todos los teléfonos.' : '⚠️ Quedó en este teléfono, pero no subió. Revisa el internet.';
-}
 async function cargarEquipoNube(){
   try {
     var db = await fbIniciar();
@@ -1443,19 +1469,376 @@ async function cargarEquipoNube(){
     }, function(){});
   } catch (e) { }
 }
-function entrarDueno() {
-  if (!S.pin) {
-    const p = prompt('Crea un PIN de 4 números para el panel de ' + OWNER.name + ':');
-    if (!p || !/^\d{4,6}$/.test(p)) { if (p !== null) toast('El PIN debe tener 4 a 6 números'); return; }
-    S.pin = p; S.owner = true; save();
-  } else {
-    const p = prompt('PIN del panel:');
+
+/* =====================================================================
+   🔐 PIN del dueño: se guarda cifrado en la nube.
+   Así, en cualquier teléfono, el panel pide TU PIN (nadie puede crear otro).
+   ===================================================================== */
+async function pinHash(p) {
+  const en = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', en.encode(String(p)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: en.encode('toneco-equipo-v1'), iterations: 150000, hash: 'SHA-256' }, key, 256);
+  return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function ownNube() {
+  const db = await fbIniciar(), sn = await db.doc(EQ_DOC).get(), d = sn.exists ? (sn.data() || {}) : {};
+  S.ownNube = !!(d.own && d.own.h); save();
+  return d.own && d.own.h ? d.own : null;
+}
+async function guardarPinNube(h, reemplazar) {
+  const db = await fbIniciar(), ref = db.doc(EQ_DOC);
+  await db.runTransaction(async tx => {
+    const sn = await tx.get(ref), d = sn.exists ? (sn.data() || {}) : {};
+    if (!reemplazar && d.own && d.own.h) throw new Error('ya-existe');
+    tx.set(ref, { own: { h, t: Date.now(), dev: miDev() } }, { merge: true });
+  });
+  S.ownNube = true;
+}
+function pedirPinNuevo() {
+  const p = prompt('Crea el PIN del panel de ' + OWNER.name + ' (4 a 6 números):');
+  if (p === null) return null;
+  if (!/^\d{4,6}$/.test(p)) { toast('El PIN debe tener de 4 a 6 números'); return null; }
+  const p2 = prompt('Escríbelo otra vez para confirmar:');
+  if (p2 !== p) { if (p2 !== null) toast('Los PIN no coinciden'); return null; }
+  return p;
+}
+async function entrarDueno() {
+  let own = null, sinRed = false;
+  toast('🔐 Verificando…');
+  try { own = await ownNube(); } catch (e) { sinRed = true; }
+  const h = own ? own.h : (sinRed ? S.ownH : null);
+  if (h) {
+    const p = prompt('🔐 PIN del panel de ' + OWNER.name + ':');
     if (p === null) return;
-    if (p !== S.pin) { toast('PIN incorrecto'); return; }
-    S.owner = true; save();
+    if (await pinHash(p) !== h) { toast('❌ PIN incorrecto'); return; }
+    S.ownH = h;
+  } else {
+    if (sinRed) { toast('📶 Necesitas internet para entrar al panel la primera vez'); return; }
+    let p;
+    if (S.pin) { p = prompt('🔐 PIN del panel:'); if (p === null) return; if (p !== S.pin) { toast('❌ PIN incorrecto'); return; } }
+    else { p = pedirPinNuevo(); if (!p) return; }
+    const nh = await pinHash(p);
+    try { await guardarPinNube(nh, false); }
+    catch (e) { toast(e && e.message === 'ya-existe' ? 'Ya existe un PIN del panel. Vuelve a intentarlo.' : '⚠️ No se pudo guardar el PIN. Revisa el internet.'); return; }
+    S.ownH = nh; toast('✅ PIN creado. Solo con él se entra al panel.');
   }
+  S.pin = null; S.owner = true; save();
   view = { mode: 'owner', tab: 'reps' }; render();
 }
+async function cambiarPin() {
+  let own = null;
+  try { own = await ownNube(); } catch (e) { toast('📶 Necesitas internet para cambiar el PIN'); return; }
+  if (own) { const a = prompt('PIN actual:'); if (a === null) return; if (await pinHash(a) !== own.h) { toast('❌ PIN incorrecto'); return; } }
+  else if (S.pin) { const a = prompt('PIN actual de este teléfono:'); if (a === null) return; if (a !== S.pin) { toast('❌ PIN incorrecto'); return; } }
+  const p = pedirPinNuevo(); if (!p) return;
+  const nh = await pinHash(p);
+  try { await guardarPinNube(nh, true); S.ownH = nh; S.pin = null; save(); toast('✅ PIN guardado. Los demás teléfonos tendrán que usarlo.'); render(); }
+  catch (e) { toast('⚠️ No se pudo guardar. Revisa el internet.'); }
+}
+/* Si el PIN de la nube no coincide con el de este teléfono, sale del panel */
+function revisarPinRemoto(own) {
+  S.ownNube = !!(own && own.h);
+  if (!S.ownNube) return;
+  if (S.owner && S.ownH !== own.h) {
+    S.owner = false; S.pin = null; save();
+    if (view.mode === 'owner') { view = { mode: null, tab: 'check' }; render(); toast('🔐 Entra de nuevo con el PIN del panel'); }
+  }
+}
+function pinCard() {
+  return S.ownNube
+    ? `<div class="card"><h2>🔐 Seguridad del panel</h2><p class="mut">Tu panel está protegido. En cualquier teléfono nuevo hay que escribir tu PIN para entrar.</p><button class="btn ghost" id="pinCh">🔑 Cambiar PIN</button></div>`
+    : `<div class="card pinwarn"><h2>🔐 Protege tu panel</h2><p>Todavía no has creado tu <b>PIN maestro</b>. Créalo ya: así nadie más puede entrar al panel, ni con el enlace de administrador.</p><button class="btn rojo" id="pinCh">🔐 Crear PIN maestro</button></div>`;
+}
+
+/* =====================================================================
+   👀 Actividad: el dueño ve cuándo abren la app y qué leen
+   ===================================================================== */
+const TAB_NOM = { check: '✅ Checklist', auto: '📊 Autoevaluación', fact: '📘 Facturar', precios: '💲 Precios', rol: '👤 Mi rol', metas: '🎯 Metas', obs: '📝 Observaciones' };
+function hm(ms) { const d = new Date(ms); return h12(pad(d.getHours()) + ':' + pad(d.getMinutes())); }
+function hace(ms) { const m = Math.round((Date.now() - ms) / 60000); if (m < 1) return 'ahora mismo'; if (m < 60) return 'hace ' + m + ' min'; const h = Math.floor(m / 60); return h < 24 ? 'hace ' + h + ' h' : 'hace ' + Math.floor(h / 24) + ' d'; }
+function esTrabajador() { return view.mode === 'worker' && S.me && TEAM[S.me]; }
+function actHoy() {
+  const k = S.me + '|' + hoy();
+  if (!S.actD || S.actD.k !== k) S.actD = { k, n: 0, tabs: [], log: [] };
+  return S.actD;
+}
+function actLog(txt) { if (!esTrabajador()) return; const a = actHoy(); a.log.push([Date.now(), txt]); if (a.log.length > 40) a.log = a.log.slice(-40); save(); pubActPronto(); }
+function actTab(tab) {
+  if (!esTrabajador() || !TAB_NOM[tab]) return;
+  const a = actHoy();
+  if (!a.tabs.includes(tab)) { a.tabs.push(tab); actLog('👀 Leyó ' + TAB_NOM[tab]); } else pubActPronto();
+}
+function actAbrio() {
+  if (!esTrabajador()) return;
+  const a = actHoy();
+  if (Date.now() - (a.abrioT || 0) < 2 * 60000) { pubActPronto(); return; }
+  a.abrioT = Date.now(); a.n++; actLog('📱 Abrió la app');
+}
+let ACT_T = null;
+function pubActPronto(ms) { clearTimeout(ACT_T); ACT_T = setTimeout(pubAct, ms || 1500); }
+async function pubAct() {
+  if (!esTrabajador()) return;
+  const a = actHoy(), items = itemsOf(S.me), st = dayState();
+  const data = {
+    ult: Date.now(), dia: hoy(), n: a.n, tabs: a.tabs, log: a.log,
+    pct: Math.round(items.filter(i => st.done.includes(i.id)).length / items.length * 100), env: !!st.sent,
+    obsL: (S.obsL && S.obsL[S.me]) || {}, reu: (S.reuOk && S.reuOk[S.me]) || null,
+    avisos: ('Notification' in window) ? Notification.permission : 'no'
+  };
+  try { const db = await fbIniciar(); await db.doc(EQ_DOC).set({ act: { [S.me]: data } }, { merge: true }); } catch (e) {}
+}
+function obsKey(o) { return o.id || ('o' + hid(o.f + '|' + o.t)); }
+function obsEstado(k, a) {
+  const L = S.obs[k] || []; if (!L.length) return '';
+  const lei = (a && a.obsL) || {}, sin = L.filter(o => !lei[obsKey(o)]);
+  if (sin.length) return `<span class="obsst no">📝 ${sin.length === 1 ? '1 observación sin leer' : sin.length + ' observaciones sin leer'}</span>`;
+  const t = lei[obsKey(L[0])];
+  return `<span class="obsst si">📝 Leyó tu última observación${t > 1 ? ' · ' + hm(t) : ''}</span>`;
+}
+function actCard() {
+  const A = S.act || {};
+  return `<div class="card"><h2>👀 Hoy en el equipo <span class="vivo">● en vivo</span></h2>` + Object.entries(TEAM).map(([k, t]) => {
+    const a = A[k], ok = a && a.dia === hoy();
+    const leer = ['check'].concat(t.caja ? ['fact'] : [], ['rol', 'metas', 'precios', 'obs']);
+    const est = !ok ? '<span class="st off">⚪ No ha abierto la app hoy</span>'
+      : (Date.now() - a.ult < 5 * 60000 ? '<span class="st on">🟢 Usándola · ' + hace(a.ult) + '</span>' : '<span class="st">🕒 Última vez ' + hace(a.ult) + '</span>');
+    const abierto = view.actOpen === k;
+    return `<div class="actw" data-acto="${k}"><div class="av" style="background:${t.color}">${esc(t.name[0])}</div><div class="actb"><b>${esc(t.name)}</b>${est}
+      ${ok ? `<div class="mut" style="font-size:13px">Abrió ${a.n || 1} ${(a.n || 1) === 1 ? 'vez' : 'veces'} · Checklist ${a.pct}%${a.env ? ' · ✅ enviado' : ''}${a.avisos === 'granted' ? ' · 🔔 avisos activos' : ' · 🔕 sin avisos'}</div>` : ''}
+      <div class="leyo">${leer.map(x => `<i class="${ok && (a.tabs || []).includes(x) ? 'si' : ''}">${TAB_NOM[x]}</i>`).join('')}</div>${obsEstado(k, a)}
+      ${abierto ? (ok && (a.log || []).length ? `<ul class="tl">${a.log.slice().reverse().map(x => `<li><time>${hm(x[0])}</time>${esc(x[1])}</li>`).join('')}</ul>` : '<p class="mut" style="font-size:13px">Sin movimientos hoy.</p>') : ''}</div>
+      <span class="chev">${abierto ? '▴' : '▾'}</span></div>`;
+  }).join('') + `<p class="mut" style="font-size:12px;margin:8px 0 0">Toca un nombre para ver todo lo que hizo hoy, hora por hora.</p></div>`;
+}
+
+/* =====================================================================
+   🔔 Avisos en el teléfono (notificaciones + alarma con sonido)
+   ===================================================================== */
+let AC = null, SONANDO = null, SON_FIN = null, SWR = null;
+function audioListo() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
+['pointerdown', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, audioListo, { passive: true }));
+function sonar() {
+  if (SONANDO) return;
+  const tono = () => {
+    try {
+      audioListo(); if (!AC) return;
+      const t0 = AC.currentTime;
+      [0, .22, .44, .66].forEach((d, i) => {
+        const o = AC.createOscillator(), g = AC.createGain();
+        o.type = 'square'; o.frequency.value = i % 2 ? 660 : 990;
+        g.gain.setValueAtTime(.0001, t0 + d); g.gain.exponentialRampToValueAtTime(.3, t0 + d + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + d + .19);
+        o.connect(g); g.connect(AC.destination); o.start(t0 + d); o.stop(t0 + d + .2);
+      });
+    } catch (e) {}
+    try { navigator.vibrate && navigator.vibrate([400, 120, 400, 120, 400]); } catch (e) {}
+  };
+  tono(); SONANDO = setInterval(tono, 1500); SON_FIN = setTimeout(callar, 3 * 60000);
+}
+function callar() { clearInterval(SONANDO); clearTimeout(SON_FIN); SONANDO = null; try { navigator.vibrate && navigator.vibrate(0); } catch (e) {} }
+async function swListo() { if (SWR || !('serviceWorker' in navigator) || location.protocol !== 'https:') return SWR; try { SWR = await navigator.serviceWorker.register('sw-avisos.js'); } catch (e) {} return SWR; }
+async function activarAvisos() {
+  if (!('Notification' in window)) { toast('Este teléfono no permite avisos. Mantén la app abierta.'); return; }
+  audioListo();
+  const p = await Notification.requestPermission(); await swListo();
+  toast(p === 'granted' ? '🔔 ¡Listo! Te llegarán los avisos de ' + OWNER.name : 'No se activaron. Actívalos en los ajustes del navegador.');
+  actLog(p === 'granted' ? '🔔 Activó los avisos' : '🔕 No activó los avisos'); render();
+}
+async function avisar(titulo, cuerpo, tag) {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const r = await swListo(), op = { body: cuerpo, tag, renotify: true, requireInteraction: true, vibrate: [400, 120, 400, 120, 400], icon: '../goa/icons/icon-192.png', badge: '../goa/icons/favicon-48.png' };
+    if (r && r.showNotification) await r.showNotification(titulo, op); else new Notification(titulo, op);
+  } catch (e) {}
+}
+function avisosBanner() {
+  if (!('Notification' in window) || Notification.permission === 'granted') return '';
+  return `<div class="avb"><div style="font-size:30px">🔔</div><div style="flex:1"><b>Activa los avisos</b><span>Para que te suene cuando ${esc(OWNER.name)} te llame a reunión o te deje una observación.</span></div><button id="avOn">Activar</button></div>`;
+}
+
+/* =====================================================================
+   📣 Reuniones: el dueño llama a todos o a uno, les suena una alarma
+   ===================================================================== */
+function nombres(L) { return L.map(k => TEAM[k] ? TEAM[k].name : k).join(', ').replace(/, ([^,]*)$/, ' y $1'); }
+function reunionPend() {
+  const R = S.reunion;
+  if (!esTrabajador() || !R || R.x || R.f !== hoy() || !(R.a || []).includes(S.me)) return null;
+  if (S.reuOk && S.reuOk[S.me] && S.reuOk[S.me].id === R.id) return null;
+  return Date.now() - R.c < 8 * 3600000 ? R : null;
+}
+function ownerReu() {
+  const todosK = Object.keys(TEAM);
+  view.ru = view.ru || { a: todosK.slice(), cuando: 'ya', hora: '', msg: '' };
+  const f = view.ru, R = S.reunion, A = S.act || {}, todos = f.a.length === todosK.length;
+  let h = `<div class="card reuC"><h2>📣 Llamar a reunión</h2><p class="mut">Les suena una alarma en el teléfono y tienen que tocar "Voy para allá". Aquí ves quién confirmó.</p>
+    <label class="mut">¿A quién llamas?</label><div class="chips"><button class="chip ${todos ? 'on' : ''}" data-rua="*">👥 Todos</button>${todosK.map(k => `<button class="chip ${!todos && f.a.includes(k) ? 'on' : ''}" data-rua="${k}">${esc(TEAM[k].name)}</button>`).join('')}</div>
+    <label class="mut">¿Cuándo?</label><div class="chips">${[['ya', '⚡ Ahora mismo'], ['15', 'En 15 min'], ['30', 'En 30 min'], ['hora', '🕒 A una hora']].map(([k, l]) => `<button class="chip ${f.cuando === k ? 'on' : ''}" data-ruc="${k}">${l}</button>`).join('')}</div>
+    ${f.cuando === 'hora' ? `<input type="time" id="ruHora" value="${esc(f.hora)}">` : ''}
+    <label class="mut">Mensaje (opcional)</label><input type="text" id="ruMsg" value="${esc(f.msg)}" placeholder="Ej: reunión rápida en el depósito">
+    <button class="btn rojo" id="ruGo">🔔 Sonar alarma ${todos ? 'a todos' : 'a ' + esc(nombres(f.a))}</button></div>`;
+  if (R && R.f === hoy() && !R.x) {
+    const conf = R.a.filter(k => A[k] && A[k].reu && A[k].reu.id === R.id).length;
+    h += `<div class="card"><h2>${R.hora ? '🕒 Reunión a las ' + h12(R.hora) : '⚡ Reunión ahora'} <span class="cnt">${conf}/${R.a.length}</span></h2>
+      <p class="mut">Llamaste ${hace(R.c)} a ${esc(nombres(R.a))}${R.msg ? ' · “' + esc(R.msg) + '”' : ''}</p>
+      <div class="prog"><i style="width:${Math.round(conf / R.a.length * 100)}%"></i></div>` +
+      R.a.map(k => {
+        const a = A[k], ok = a && a.reu && a.reu.id === R.id, vio = a && a.dia === hoy() && a.ult > R.c;
+        return `<div class="hoyrow"><div><b>${esc(TEAM[k].name)}</b> <span class="mut">${ok ? '✅ Confirmó · ' + hm(a.reu.t) : vio ? '👀 Abrió la app, falta confirmar' : '⏳ Esperando…'}</span></div></div>`;
+      }).join('') +
+      `<div class="btns2"><button class="btn wa" id="ruWa">📲 Avisar por WhatsApp</button><button class="btn ghost" id="ruX">✖️ Cancelar reunión</button></div></div>`;
+  }
+  return h;
+}
+async function lanzarReunion() {
+  const f = view.ru; let hora = null;
+  if (f.cuando === '15' || f.cuando === '30') { const d = new Date(Date.now() + (+f.cuando) * 60000); hora = pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  if (f.cuando === 'hora') { if (!/^\d{2}:\d{2}$/.test(f.hora || '')) { toast('Escoge la hora de la reunión'); return; } hora = f.hora; }
+  const R = { id: 'r' + Date.now().toString(36), a: f.a.slice(), hora, msg: String(f.msg || '').trim().slice(0, 120), f: hoy(), c: Date.now() };
+  S.reunion = R; save();
+  await publicar({ reunion: R });
+  toast('🔔 ¡Alarma enviada a ' + nombres(R.a) + '!'); render();
+}
+function textoReunion(R) { return `📣 *Reunión ${R.hora ? 'a las ' + h12(R.hora) : 'AHORA'}*\n${nombres(R.a)}: ${OWNER.name} los llama a reunión.${R.msg ? '\n' + R.msg : ''}\n\nConfirma en la app: ${pageUrl()}`; }
+function modalReunion(m, R) {
+  if (m.dataset.k === 'reu' + R.id && !m.hidden) return;
+  m.dataset.k = 'reu' + R.id;
+  m.innerHTML = `<div class="box reuM"><div class="campana">🔔</div><h2>¡${esc(OWNER.name)} te llama a reunión!</h2>
+    <p class="cuando">${R.hora ? 'A las ' + h12(R.hora) : 'AHORA MISMO'}</p>${R.msg ? `<p><b>${esc(R.msg)}</b></p>` : ''}
+    <p class="mut">${R.a.length > 1 ? 'Con: ' + esc(nombres(R.a)) : 'Solo contigo'}</p>
+    <button class="btn wa" id="ruOk" style="font-size:19px;padding:18px">✅ ¡Voy para allá!</button></div>`;
+  m.hidden = false; sonar();
+  S.reuVis = S.reuVis || {};
+  if (S.reuVis[S.me] !== R.id) { S.reuVis[S.me] = R.id; save(); actLog('🔔 Le sonó el llamado a reunión'); }
+}
+function obsNuevas() {
+  if (!esTrabajador()) return [];
+  const L = S.obs[S.me] || [];
+  S.obsL = S.obsL || {};
+  if (!S.obsL[S.me]) { S.obsL[S.me] = {}; L.forEach(o => { S.obsL[S.me][obsKey(o)] = 1; }); save(); }
+  return L.filter(o => !S.obsL[S.me][obsKey(o)]).reverse();
+}
+function modalObs(m, o) {
+  const k = 'obs' + obsKey(o);
+  if (m.dataset.k === k && !m.hidden) return;
+  m.dataset.k = k;
+  m.innerHTML = `<div class="box obsM"><div style="font-size:56px;line-height:1">📝</div><h2>Nueva observación de ${esc(OWNER.name)}</h2>
+    <p class="mut">${fechaBonita(o.f)}</p><div class="txt">${esc(o.t).replace(/\n/g, '<br>')}</div>
+    <button class="btn gold" id="obsOk" data-ok="${obsKey(o)}">👍 Entendido</button></div>`;
+  m.hidden = false;
+}
+/* Llega algo nuevo de la nube: si la app está en segundo plano, se avisa con notificación */
+function avisosRemotos() {
+  if (!esTrabajador()) return;
+  S.avisado = S.avisado || {};
+  const R = reunionPend();
+  if (R && S.avisado.reu !== R.id) { S.avisado.reu = R.id; save(); avisar('📣 ¡' + OWNER.name + ' te llama a reunión!', (R.hora ? 'A las ' + h12(R.hora) : 'AHORA MISMO') + (R.msg ? ' · ' + R.msg : '') + ' — Toca para confirmar', 'reu'); }
+  obsNuevas().forEach(o => { const k = obsKey(o); if (S.avisado.obs !== k) { S.avisado.obs = k; save(); avisar('📝 Observación de ' + OWNER.name, o.t.slice(0, 140), 'obs'); } });
+}
+
+/* =====================================================================
+   ⚙️ Editor del equipo (perfil, responsabilidades y límites)
+   ===================================================================== */
+function eqListas(w) {
+  if (!view.eqL || view.eqL.w !== w) view.eqL = { w, rol: (TEAM[w].rol || []).slice(), lim: (TEAM[w].limites || []).slice() };
+  return view.eqL;
+}
+function ownerEquipo() {
+  const w = view.eqw || Object.keys(TEAM)[0], t = TEAM[w], chk = eqCheckState(), L = eqListas(w);
+  const lista = (k, ico, ph) => `<div class="lst-ed ${k}">${L[k].map((x, i) => `<div class="li-ed"><span class="ico">${ico}</span><textarea rows="1" data-l="${k}-${i}" placeholder="${ph}">${esc(x)}</textarea><button type="button" class="x" data-ldel="${k}-${i}" title="Quitar">✕</button></div>`).join('')}<button type="button" class="add-ed" data-ladd="${k}">＋ Agregar</button></div>`;
+  let h = `<div class="card"><h2>⚙️ Editar equipo</h2><div class="eq-pick">${Object.keys(TEAM).map(k => `<button data-eqw="${k}" class="${w === k ? 'on' : ''}"><span class="av" style="background:${TEAM[k].color}">${esc(TEAM[k].name[0])}</span>${esc(TEAM[k].name)}<small>${esc(TEAM[k].puesto || '')}</small></button>`).join('')}</div></div>
+  <div class="card perfil-ed"><div class="pf-head"><span class="av big" style="background:${t.color}">${esc(t.name[0])}</span><div><b>${esc(t.name)}</b><span class="mut">Así lo ve en su pestaña 👤 Mi rol</span></div></div>
+    <div class="dos"><div><label class="mut">💼 Puesto</label><input type="text" id="eqPuesto" value="${esc(t.puesto || '')}"></div><div><label class="mut">🕒 Horario</label><input type="text" id="eqHorario" value="${esc(t.horario || '')}"></div></div>
+    <label class="mut">🎯 Misión</label><textarea id="eqMision" rows="3">${esc(t.mision || '')}</textarea></div>
+  <div class="card"><h2>✅ Responsabilidades <span class="cnt">${L.rol.length}</span></h2><p class="mut">Lo que sí le toca hacer.</p>${lista('rol', '✔️', 'Ej: Recibir a cada cliente con una sonrisa')}</div>
+  <div class="card"><h2>⛔ Límites <span class="cnt">${L.lim.length}</span></h2><p class="mut">Lo que no se hace, nunca.</p>${lista('lim', '🚫', 'Ej: Nadie se despacha solo')}</div>`;
+  h += '<div class="card"><h2>📋 Lo que le asignas cada día</h2><p class="mut">Ellos lo ven en su checklist.</p>';
+  chk.forEach((sec, si) => {
+    h += `<div class="sec-ed"><div class="sec-h"><input data-sec="${si}" value="${esc(sec.s)}"><button type="button" data-secdel="${si}" class="x" title="Quitar sección">✕</button></div>`;
+    (sec.items || []).forEach((it, ii) => {
+      const txt = Array.isArray(it) ? it[0] : it;
+      h += `<div class="li-ed"><span class="ico">☐</span><textarea rows="1" data-ci="${si}-${ii}" placeholder="Tarea">${esc(txt)}</textarea><button type="button" class="x" data-del="${si}-${ii}" title="Quitar tarea">✕</button></div>`;
+    });
+    h += `<button type="button" class="add-ed" data-add="${si}">＋ Tarea</button></div>`;
+  });
+  h += `<button type="button" class="add-ed" data-addsec="1" style="width:100%">＋ Sección</button>
+    <button class="btn pri" style="margin-top:14px" onclick="guardarEquipo()">💾 Guardar para todos</button>
+    <button class="btn ghost" id="eqTest">🔎 Probar conexión con la nube</button>
+    <p class="mut" id="eqMsg" style="white-space:pre-wrap"></p></div>` + pinCard();
+  return h;
+}
+async function guardarEquipo() {
+  const w = view.eqw || Object.keys(TEAM)[0], t = TEAM[w], L = eqListas(w);
+  t.puesto = $('eqPuesto').value.trim();
+  t.horario = $('eqHorario').value.trim();
+  t.mision = $('eqMision').value.trim();
+  t.rol = L.rol.map(x => x.trim()).filter(Boolean);
+  t.limites = L.lim.map(x => x.trim()).filter(Boolean);
+  t.checklist = JSON.parse(JSON.stringify(view.eqCheck || t.checklist));
+  EQ_CFG = EQ_CFG || {};
+  EQ_CFG[w] = { puesto: t.puesto, horario: t.horario, mision: t.mision, rol: t.rol, limites: t.limites, checklist: t.checklist };
+  S.eq = EQ_CFG; save();
+  view.eqL = null;
+  const ok = await publicar({ team: EQ_CFG });
+  const el = $('eqMsg');
+  if (el) el.textContent = ok ? '✅ Guardado. Les llega a todos los teléfonos.' : '⚠️ Quedó en este teléfono, pero no subió. Revisa el internet.';
+}
+function ajAlto(x) { x.style.height = 'auto'; x.style.height = (x.scrollHeight + 2) + 'px'; }
+function posRender() {
+  document.querySelectorAll('.li-ed textarea').forEach(ajAlto);
+  const tabs = $('tabs'), on = tabs && tabs.querySelector('.tab.on');
+  if (on) tabs.scrollLeft = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
+}
+
+/* ----- Eventos de lo nuevo ----- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-t]');
+  if (t && esTrabajador()) actTab(t.dataset.t);
+  if (e.target.closest('[data-me]')) setTimeout(actAbrio, 0);
+  const b = e.target.closest('[data-acto],[data-rua],[data-ruc],[data-ladd],[data-ldel],#ruGo,#ruX,#ruWa,#ruOk,#obsOk,#avOn,#pinCh,#sendRep');
+  if (!b) return;
+  if (b.id === 'sendRep') { actLog('📤 Envió su checklist'); return; }
+  if (b.dataset.acto) { view.actOpen = view.actOpen === b.dataset.acto ? null : b.dataset.acto; const y = scrollY; render(); scrollTo(0, y); return; }
+  if (b.dataset.rua) {
+    const f = view.ru, all = Object.keys(TEAM), k = b.dataset.rua;
+    if (k === '*') f.a = all.slice();
+    else if (f.a.length === all.length) f.a = [k];
+    else { f.a = f.a.includes(k) ? f.a.filter(x => x !== k) : f.a.concat(k); if (!f.a.length) f.a = all.slice(); }
+    render(); return;
+  }
+  if (b.dataset.ruc) { view.ru.cuando = b.dataset.ruc; render(); return; }
+  if (b.id === 'ruGo') { lanzarReunion(); return; }
+  if (b.id === 'ruWa') { if (S.reunion) openWa(textoReunion(S.reunion)); return; }
+  if (b.id === 'ruX') { if (S.reunion && confirm('¿Cancelar la reunión? Se les quita la alarma.')) { S.reunion = Object.assign({}, S.reunion, { x: 1 }); save(); publicar({ reunion: S.reunion }); render(); } return; }
+  if (b.id === 'ruOk') {
+    const R = reunionPend(); callar();
+    if (R) { S.reuOk = S.reuOk || {}; S.reuOk[S.me] = { id: R.id, t: Date.now() }; save(); actLog('✅ Confirmó la reunión'); pubActPronto(200); }
+    $('alModal').dataset.k = ''; revisarAlarmas(); toast('👍 ' + OWNER.name + ' ya sabe que vas'); return;
+  }
+  if (b.id === 'obsOk') {
+    S.obsL = S.obsL || {}; S.obsL[S.me] = S.obsL[S.me] || {}; S.obsL[S.me][b.dataset.ok] = Date.now(); save();
+    const o = (S.obs[S.me] || []).find(x => obsKey(x) === b.dataset.ok);
+    actLog('📝 Leyó la observación' + (o ? ': “' + o.t.slice(0, 40) + (o.t.length > 40 ? '…' : '') + '”' : ''));
+    $('alModal').dataset.k = ''; revisarAlarmas(); render(); return;
+  }
+  if (b.id === 'avOn') { activarAvisos(); return; }
+  if (b.id === 'pinCh') { cambiarPin(); return; }
+  if (b.dataset.ladd) { const L = view.eqL; L[b.dataset.ladd].push(''); render(); const all = document.querySelectorAll('[data-l^="' + b.dataset.ladd + '-"]'); if (all.length) all[all.length - 1].focus(); return; }
+  if (b.dataset.ldel) { const [k, i] = b.dataset.ldel.split('-'); view.eqL[k].splice(+i, 1); const y = scrollY; render(); scrollTo(0, y); return; }
+});
+document.addEventListener('input', e => {
+  const x = e.target;
+  if (x.matches && x.matches('.li-ed textarea')) ajAlto(x);
+  if (x.dataset && x.dataset.l && view.eqL) { const [k, i] = x.dataset.l.split('-'); view.eqL[k][+i] = x.value; }
+  if (view.ru && x.id === 'ruMsg') view.ru.msg = x.value;
+  if (view.ru && x.id === 'ruHora') view.ru.hora = x.value;
+});
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.ck) pubActPronto(4000); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { actAbrio(); revisarAlarmas(); } });
+setInterval(() => {
+  if (view.mode !== 'owner' || !['reps', 'reu'].includes(view.tab)) return;
+  const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+  const y = scrollY; render(); scrollTo(0, y);
+}, 30000);
+
 
 /* =====================================================================
    Arranque
@@ -1498,8 +1881,8 @@ function ownerMetas() {
     <label class="mut">Cada uno se llama (ej: combo)</label><input type="text" id="mUno" value="${esc(f.uno)}">
     <label class="mut">Cantidad a vender</label><input type="text" id="mCant" inputmode="numeric" value="${esc(f.cant)}">
     <label class="mut">Premio</label><input type="text" id="mPrem" value="${esc(f.prem)}">
-    <label class="mut">Desde (hoy o AAAA-MM-DD)</label><input type="text" id="mDesde" value="${esc(f.desde)}">
-    <label class="mut">Hasta (jueves o AAAA-MM-DD)</label><input type="text" id="mHasta" value="${esc(f.hasta)}">
+    <div class="dos"><div><label class="mut">📅 Desde</label><input type="date" id="mDesde" value="${esc(relIso(f.desde))}"></div>
+    <div><label class="mut">🏁 Hasta</label><input type="date" id="mHasta" value="${esc(relIso(f.hasta))}"></div></div>
     <button class="btn pri" id="mSave">💾 Guardar para todos</button>
     <button class="btn ghost" id="mNew">📤 Avisarle por WhatsApp</button></div>`;
 }
@@ -1511,7 +1894,7 @@ document.addEventListener('click', e => {
   const f = view.mf, cant = parseInt(f && f.cant, 10), ok = /^\d{4}-\d{2}-\d{2}$/;
   if (!f || !String(f.prod).trim() || !(cant > 0)) { toast('Escribe el producto y la cantidad'); return; }
   const desde = relIso(f.desde), hasta = relIso(f.hasta);
-  if (!ok.test(desde) || !ok.test(hasta) || hasta < desde) { toast('Revisa las fechas (hoy, jueves o AAAA-MM-DD)'); return; }
+  if (!ok.test(desde) || !ok.test(hasta) || hasta < desde) { toast('Revisa las fechas: escoge el día de inicio y el de cierre'); return; }
   const m = { w, id: 'm' + hid(String(f.prod).trim()) + desde.replace(/-/g, ''), producto: String(f.prod).trim().slice(0, 60), uno: String(f.uno || '').trim().slice(0, 40), meta: cant, premio: String(f.prem || '').trim().slice(0, 60), desde, hasta };
   S.metasX = S.metasX || {}; S.metasX[w] = [{ id: m.id, producto: m.producto, uno: m.uno, meta: m.meta, premio: m.premio, desde: m.desde, hasta: m.hasta }]; save();
   if (b.id === 'mSave') { publicar({ metas: S.metasX }); render(); return; }
@@ -1530,7 +1913,7 @@ document.addEventListener('input', e => {
   const r = importarDesdeEnlace();
   if (r && r.kind === 'r') { if (view.mode === 'owner') { view.tab = 'reps'; render(); toast(r.msg); } else { view = { mode: null, tab: 'check' }; render(); toast(r.msg + ' · entra a tu panel'); } return; }
   if (r && r.kind === 'o') { S.me = r.w; save(); view = { mode: 'worker', tab: 'obs' }; render(); toast(r.msg); return; }
-  if (r && r.kind === 'm') { view = { mode: 'worker', tab: 'check' }; render(); toast(r.msg); return; } if (r && r.kind === 'm') { view = { mode: 'worker', tab: 'check' }; render(); toast(r.msg); return; } if (r && r.kind === 'm') { view = { mode: 'worker', tab: 'check' }; render(); toast(r.msg); return; } if (r) toast(r.msg);
+  if (r && r.kind === 'm') { view = { mode: 'worker', tab: 'check' }; render(); toast(r.msg); return; }
   if (alArrancar) { view = S.owner ? { mode: 'owner', tab: 'equipo' } : (S.me && TEAM[S.me] ? { mode: 'worker', tab: 'check' } : { mode: null, tab: 'check' }); render(); }
 }
 // Enlace directo por trabajador: .../equipo/?p=osmary
@@ -1538,6 +1921,8 @@ document.addEventListener('input', e => {
 window.addEventListener('hashchange', () => manejarEnlace(false));
 if (S.eq) { EQ_CFG = S.eq; aplicarEquipo(S.eq); }
 manejarEnlace(true);
+actAbrio();
+if ('Notification' in window && Notification.permission === 'granted') swListo();
 cargarEquipoNube();
 setTimeout(function(){ reintentarPub().catch(function(){}); }, 4000);
 window.addEventListener('online', function(){ reintentarPub().catch(function(){}); });
