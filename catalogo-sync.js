@@ -1,5 +1,6 @@
 /* catalogo-sync.js - Catálogo con los precios vivos de GOA.
    - Productos y precios: Firestore `listas/toneco` (lo publica GOA solo, lectura pública).
+   - Solo salen los que GOA marca con existencia (x[5] = 1); los que están en 0 se ocultan.
    - Categoría: la que manda GOA en la lista (x[4]); si no viene, el diccionario del
      catálogo (catalogo-categorias.js); si tampoco, se agrupa en NUEVOS.
    - Precio al mayor: pestaña Mayor del Google Sheet publicado (no vive en GOA). */
@@ -72,7 +73,7 @@
     }).then(parseCSV);
   }
 
-  /* Lista viva de GOA: {p:[[id,nombre,precioUS$,codigos,categoria],...], tasa, t} */
+  /* Lista viva de GOA: {p:[[id,nombre,precioUS$,codigos,categoria,hay(1/0)],...], tasa, t} */
   function leerFirestore(doc) {
     var f = (doc && doc.fields) || {};
     var raw = f.p && f.p.stringValue;
@@ -82,9 +83,14 @@
     return p;
   }
 
+  /* Nombres cortos o viejos que usa GOA para las categorías del catálogo */
+  var ALIAS = { 'CONFITERIA': 'GOLOSINAS Y TONECURAS', 'GOLOSINAS': 'GOLOSINAS Y TONECURAS', 'HP': 'HIGIENE PERSONAL Y HOGAR',
+    'HIGIENE': 'HIGIENE PERSONAL Y HOGAR', 'LIMPIEZA': 'HIGIENE PERSONAL Y HOGAR', 'NEVERA': 'CHARCUTERIA', 'GRANOS': 'VIVERES',
+    'SALSAS': 'VIVERES', 'FERRETERIA': 'VARIEDADES Y FERRETERIA', 'VARIEDADES': 'VARIEDADES Y FERRETERIA', 'MASCOTAS': 'COMIDA PARA ANIMALES' };
   /* Categoría publicada por GOA (si es una de las del catálogo) o la del diccionario */
   function catClave(valor, claves) {
     var k = norm(valor);
+    if (ALIAS[k]) k = ALIAS[k];
     return k && claves[k] && k !== norm(MAYOR) && k !== norm(NUEVOS) ? claves[k] : '';
   }
   function categoriaDe(nombre, catGoa, claves) {
@@ -102,6 +108,7 @@
       if (!Array.isArray(x)) return;
       var name = String(x[1] || '').trim(), price = +x[2];
       if (!name || !(price > 0)) return;
+      if (x.length > 5 && x[5] === 0) return;   // GOA dice que no hay existencia: no sale en el catálogo
       var key = norm(name);
       if (!key || seen[key]) return;
       seen[key] = true;
