@@ -58,7 +58,7 @@ main{padding:14px 14px 0;max-width:640px;margin:0 auto}
 .hoyrow button{border:0;border-radius:10px;padding:8px 12px;font-weight:800;background:#16a34a;color:#fff}
 ul.lst{margin:0;padding-left:20px;line-height:1.5;font-size:15px}
 ul.lst li{margin-bottom:6px}
-textarea,input:not([type]),input[type=text],input[type=password],input[type=tel],input[type=number],input[type=date],input[type=time],select{width:100%;border:2px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:16px;background:#fff;color:var(--txt)}
+textarea,input:not([type]),input[type=text],input[type=email],input[type=password],input[type=tel],input[type=number],input[type=date],input[type=time],select{width:100%;border:2px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:16px;background:#fff;color:var(--txt)}
 textarea{min-height:90px;resize:vertical}
 .btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-weight:900;font-size:16px;margin-top:10px}
 .btn.wa{background:#16a34a;color:#fff}
@@ -163,7 +163,7 @@ input[type=date],input[type=time]{min-width:0;max-width:100%;-webkit-appearance:
 .sec-ed{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;margin:10px 0;box-shadow:0 1px 2px rgba(15,23,42,.05)}
 .sec-h{display:flex;gap:6px;align-items:center}.sec-h input{flex:1;border:0!important;background:transparent!important;font-weight:900;font-size:16px;padding:6px 4px!important}
 .btn.rojo{background:linear-gradient(135deg,#dc2626,#f97316);color:#fff;box-shadow:0 8px 22px rgba(220,38,38,.3)}
-.pinwarn{border:2px solid #fca5a5;background:linear-gradient(160deg,#fff1f2,#fff 60%)}
+.lgBox input{text-align:left}
 .vivo{font-size:11px;color:#16a34a;font-weight:800;margin-left:6px;animation:parp 1.6s infinite}
 @keyframes parp{50%{opacity:.3}}
 .actw{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}
@@ -930,7 +930,7 @@ function pedResumenTexto() {
 const FB_CFG = { apiKey: 'AIzaSyDeWewWGToWWBaFbIhHq9zQCPjVAD37E5s', authDomain: 'goa-business-a308f.firebaseapp.com', projectId: 'goa-business-a308f', appId: '1:732285068345:web:ae1f23baed5d8cf7f819e8' };
 const LISTA_ID = 'toneco', KP = 'toneco_precios_v1';
 let LP = (() => { try { return JSON.parse(localStorage.getItem(KP)) || null; } catch (e) { return null; } })();
-let FB = null, LP_ERR = '', FB_EST = '';
+let FB = null, LP_ERR = '', FB_EST = '', FB_AUTH = null;
 function cargarJs(src) { return new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const x = document.createElement('script'); x.src = src; x.onload = ok; x.onerror = no; document.head.appendChild(x); }); }
 async function fbIniciar() {
   if (FB) return FB;
@@ -939,7 +939,9 @@ async function fbIniciar() {
     await cargarJs(V + 'firebase-app-compat.js'); await cargarJs(V + 'firebase-auth-compat.js'); await cargarJs(V + 'firebase-firestore-compat.js');
     const app = (firebase.apps || []).find(a => a.name === 'equipo') || firebase.initializeApp(FB_CFG, 'equipo'), db = app.firestore();
     try { db.settings({ experimentalForceLongPolling: true }); } catch (e) {}
-    await Promise.race([app.auth().signInAnonymously(), new Promise((_, no) => setTimeout(() => no(new Error('tiempo agotado')), 15000))]);
+    const yaUser = await new Promise(ok => { const u = app.auth().onAuthStateChanged(x => { u(); ok(x); }); });
+    if (!yaUser) await Promise.race([app.auth().signInAnonymously(), new Promise((_, no) => setTimeout(() => no(new Error('tiempo agotado')), 15000))]);
+    FB_AUTH = app.auth(); revisarDueno();
     FB_EST = 'conectada'; setTimeout(() => { colaHabladoresPush().catch(() => {}); }, 0);
     db.doc('listas/' + LISTA_ID).onSnapshot(sn => {
       if (!sn.exists) { LP_ERR = 'La lista todavía no ha llegado. ' + OWNER.name + ' debe abrir GOA en la PC para publicarla.'; if (view.tab === 'precios') pintarLista(); return; }
@@ -1155,7 +1157,7 @@ async function escanear(alLeer) {
 /* ----- Dueño ----- */
 function ownerReps() {
   const wf = view.wf || 'all', L = S.reps.filter(r => wf === 'all' || r.w === wf);
-  let html = (S.ownNube ? '' : pinCard()) + actCard() + `<div class="chips"><button class="chip ${wf === 'all' ? 'on' : ''}" data-wf="all">Todos</button>` +
+  let html = actCard() + `<div class="chips"><button class="chip ${wf === 'all' ? 'on' : ''}" data-wf="all">Todos</button>` +
     Object.entries(TEAM).map(([k, t]) => `<button class="chip ${wf === k ? 'on' : ''}" data-wf="${k}">${esc(t.name)}</button>`).join('') + `</div>`;
   html += `<div class="card"><h2>Hoy · ${fechaBonita(hoy())}</h2>` + Object.entries(TEAM).map(([k, t]) => {
     const r = S.reps.find(x => x.w === k && x.d === hoy());
@@ -1415,7 +1417,6 @@ async function probarNube() {
 /* Aplica lo que llega de la nube sin borrar lo que el dueño esté escribiendo */
 function aplicarRemoto(d) {
   var cambio = false;
-  revisarPinRemoto(d.own);
   if (d.reunion) { S.reunion = d.reunion; cambio = true; }
   if (d.act) {
     var antes = S.act || {};
@@ -1471,83 +1472,57 @@ async function cargarEquipoNube(){
 }
 
 /* =====================================================================
-   🔐 PIN del dueño: se guarda cifrado en la nube.
-   Así, en cualquier teléfono, el panel pide TU PIN (nadie puede crear otro).
+   🔐 Panel del dueño: se entra con el correo y la clave del Panel de licencias de GOA.
+   Firebase solo deja cambiar el equipo, metas, observaciones y reuniones a esa cuenta.
    ===================================================================== */
-async function pinHash(p) {
-  const en = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', en.encode(String(p)), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: en.encode('toneco-equipo-v1'), iterations: 150000, hash: 'SHA-256' }, key, 256);
-  return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
-async function ownNube() {
-  const db = await fbIniciar(), sn = await db.doc(EQ_DOC).get(), d = sn.exists ? (sn.data() || {}) : {};
-  S.ownNube = !!(d.own && d.own.h); save();
-  return d.own && d.own.h ? d.own : null;
-}
-async function guardarPinNube(h, reemplazar) {
-  const db = await fbIniciar(), ref = db.doc(EQ_DOC);
-  await db.runTransaction(async tx => {
-    const sn = await tx.get(ref), d = sn.exists ? (sn.data() || {}) : {};
-    if (!reemplazar && d.own && d.own.h) throw new Error('ya-existe');
-    tx.set(ref, { own: { h, t: Date.now(), dev: miDev() } }, { merge: true });
-  });
-  S.ownNube = true;
-}
-function pedirPinNuevo() {
-  const p = prompt('Crea el PIN del panel de ' + OWNER.name + ' (4 a 6 números):');
-  if (p === null) return null;
-  if (!/^\d{4,6}$/.test(p)) { toast('El PIN debe tener de 4 a 6 números'); return null; }
-  const p2 = prompt('Escríbelo otra vez para confirmar:');
-  if (p2 !== p) { if (p2 !== null) toast('Los PIN no coinciden'); return null; }
-  return p;
+const CORREO_DUENO = 'goabusinessvzla@gmail.com';
+function esCuentaDueno(u) { return !!(u && !u.isAnonymous && u.emailVerified && String(u.email || '').toLowerCase() === CORREO_DUENO); }
+function revisarDueno() {
+  const u = FB_AUTH && FB_AUTH.currentUser;
+  if (S.owner && FB_AUTH && !esCuentaDueno(u)) {
+    S.owner = false; save();
+    if (view.mode === 'owner') { view = { mode: null, tab: 'check' }; render(); }
+    toast('🔐 Entra al panel con tu correo y clave');
+  }
 }
 async function entrarDueno() {
-  let own = null, sinRed = false;
-  toast('🔐 Verificando…');
-  try { own = await ownNube(); } catch (e) { sinRed = true; }
-  const h = own ? own.h : (sinRed ? S.ownH : null);
-  if (h) {
-    const p = prompt('🔐 PIN del panel de ' + OWNER.name + ':');
-    if (p === null) return;
-    if (await pinHash(p) !== h) { toast('❌ PIN incorrecto'); return; }
-    S.ownH = h;
-  } else {
-    if (sinRed) { toast('📶 Necesitas internet para entrar al panel la primera vez'); return; }
-    let p;
-    if (S.pin) { p = prompt('🔐 PIN del panel:'); if (p === null) return; if (p !== S.pin) { toast('❌ PIN incorrecto'); return; } }
-    else { p = pedirPinNuevo(); if (!p) return; }
-    const nh = await pinHash(p);
-    try { await guardarPinNube(nh, false); }
-    catch (e) { toast(e && e.message === 'ya-existe' ? 'Ya existe un PIN del panel. Vuelve a intentarlo.' : '⚠️ No se pudo guardar el PIN. Revisa el internet.'); return; }
-    S.ownH = nh; toast('✅ PIN creado. Solo con él se entra al panel.');
-  }
-  S.pin = null; S.owner = true; save();
-  view = { mode: 'owner', tab: 'reps' }; render();
+  try { await fbIniciar(); } catch (e) { toast('📶 Necesitas internet para entrar al panel'); return; }
+  if (esCuentaDueno(FB_AUTH.currentUser)) { S.owner = true; save(); view = { mode: 'owner', tab: 'reps' }; render(); return; }
+  let m = $('lgModal');
+  if (!m) { m = document.createElement('div'); m.id = 'lgModal'; m.className = 'modal'; document.body.appendChild(m); }
+  m.innerHTML = `<div class="box lgBox"><div style="font-size:50px;line-height:1">🔐</div><h2>Panel de ${esc(OWNER.name)}</h2>
+    <p class="mut">Entra con el mismo correo y clave de tu Panel de licencias de GOA.</p>
+    <input type="email" id="lgMail" value="${CORREO_DUENO}" autocomplete="username">
+    <input type="password" id="lgPass" placeholder="Clave" autocomplete="current-password" style="margin-top:8px">
+    <button class="btn pri" id="lgGo">Entrar</button><button class="btn ghost" id="lgNo">Cancelar</button>
+    <p class="mut" id="lgErr" style="color:#dc2626;min-height:20px;margin-top:8px"></p></div>`;
+  m.hidden = false; setTimeout(() => $('lgPass') && $('lgPass').focus(), 50);
 }
-async function cambiarPin() {
-  let own = null;
-  try { own = await ownNube(); } catch (e) { toast('📶 Necesitas internet para cambiar el PIN'); return; }
-  if (own) { const a = prompt('PIN actual:'); if (a === null) return; if (await pinHash(a) !== own.h) { toast('❌ PIN incorrecto'); return; } }
-  else if (S.pin) { const a = prompt('PIN actual de este teléfono:'); if (a === null) return; if (a !== S.pin) { toast('❌ PIN incorrecto'); return; } }
-  const p = pedirPinNuevo(); if (!p) return;
-  const nh = await pinHash(p);
-  try { await guardarPinNube(nh, true); S.ownH = nh; S.pin = null; save(); toast('✅ PIN guardado. Los demás teléfonos tendrán que usarlo.'); render(); }
-  catch (e) { toast('⚠️ No se pudo guardar. Revisa el internet.'); }
-}
-/* Si el PIN de la nube no coincide con el de este teléfono, sale del panel */
-function revisarPinRemoto(own) {
-  S.ownNube = !!(own && own.h);
-  if (!S.ownNube) return;
-  if (S.owner && S.ownH !== own.h) {
-    S.owner = false; S.pin = null; save();
-    if (view.mode === 'owner') { view = { mode: null, tab: 'check' }; render(); toast('🔐 Entra de nuevo con el PIN del panel'); }
+async function loginDueno() {
+  const mail = $('lgMail').value.trim().toLowerCase(), pass = $('lgPass').value, err = $('lgErr');
+  if (!pass) { err.textContent = 'Escribe tu clave'; return; }
+  err.textContent = 'Entrando…';
+  try {
+    const anon = FB_AUTH.currentUser && FB_AUTH.currentUser.isAnonymous ? FB_AUTH.currentUser : null;
+    const r = await FB_AUTH.signInWithEmailAndPassword(mail, pass);
+    await r.user.reload();
+    if (!esCuentaDueno(FB_AUTH.currentUser)) { await FB_AUTH.signOut(); err.textContent = 'Esa cuenta no es la del dueño.'; return; }
+    if (anon) anon.delete().catch(() => {});
+    $('lgModal').hidden = true; S.owner = true; S.pin = null; save();
+    view = { mode: 'owner', tab: 'reps' }; render(); toast('✅ Bienvenido, ' + OWNER.name);
+  } catch (e) {
+    const c = String((e && e.code) || '');
+    err.textContent = /wrong-password|invalid-credential|invalid-login/.test(c) ? 'Clave incorrecta' : /too-many/.test(c) ? 'Muchos intentos. Espera unos minutos.' : /network/.test(c) ? 'Sin internet' : 'No se pudo entrar (' + c + ')';
   }
 }
-function pinCard() {
-  return S.ownNube
-    ? `<div class="card"><h2>🔐 Seguridad del panel</h2><p class="mut">Tu panel está protegido. En cualquier teléfono nuevo hay que escribir tu PIN para entrar.</p><button class="btn ghost" id="pinCh">🔑 Cambiar PIN</button></div>`
-    : `<div class="card pinwarn"><h2>🔐 Protege tu panel</h2><p>Todavía no has creado tu <b>PIN maestro</b>. Créalo ya: así nadie más puede entrar al panel, ni con el enlace de administrador.</p><button class="btn rojo" id="pinCh">🔐 Crear PIN maestro</button></div>`;
+async function salirDueno() {
+  if (!confirm('¿Cerrar la sesión del panel en este teléfono?')) return;
+  try { await FB_AUTH.signOut(); } catch (e) {}
+  S.owner = false; save(); FB = null; view = { mode: null, tab: 'check' }; render(); toast('Sesión cerrada');
+}
+function cuentaCard() {
+  const u = FB_AUTH && FB_AUTH.currentUser;
+  return `<div class="card"><h2>🔐 Seguridad del panel</h2><p class="mut">Sesión abierta con <b>${esc((u && u.email) || CORREO_DUENO)}</b>. Solo esta cuenta puede cambiar el equipo, las metas, las observaciones y las reuniones. Los trabajadores solo pueden ver y avisar que leyeron.</p><button class="btn ghost" id="lgOut">🚪 Cerrar sesión en este teléfono</button></div>`;
 }
 
 /* =====================================================================
@@ -1762,7 +1737,7 @@ function ownerEquipo() {
   h += `<button type="button" class="add-ed" data-addsec="1" style="width:100%">＋ Sección</button>
     <button class="btn pri" style="margin-top:14px" onclick="guardarEquipo()">💾 Guardar para todos</button>
     <button class="btn ghost" id="eqTest">🔎 Probar conexión con la nube</button>
-    <p class="mut" id="eqMsg" style="white-space:pre-wrap"></p></div>` + pinCard();
+    <p class="mut" id="eqMsg" style="white-space:pre-wrap"></p></div>` + cuentaCard();
   return h;
 }
 async function guardarEquipo() {
@@ -1793,7 +1768,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-t]');
   if (t && esTrabajador()) actTab(t.dataset.t);
   if (e.target.closest('[data-me]')) setTimeout(actAbrio, 0);
-  const b = e.target.closest('[data-acto],[data-rua],[data-ruc],[data-ladd],[data-ldel],#ruGo,#ruX,#ruWa,#ruOk,#obsOk,#avOn,#pinCh,#sendRep');
+  const b = e.target.closest('[data-acto],[data-rua],[data-ruc],[data-ladd],[data-ldel],#ruGo,#ruX,#ruWa,#ruOk,#obsOk,#avOn,#lgGo,#lgNo,#lgOut,#sendRep');
   if (!b) return;
   if (b.id === 'sendRep') { actLog('📤 Envió su checklist'); return; }
   if (b.dataset.acto) { view.actOpen = view.actOpen === b.dataset.acto ? null : b.dataset.acto; const y = scrollY; render(); scrollTo(0, y); return; }
@@ -1820,7 +1795,9 @@ document.addEventListener('click', e => {
     $('alModal').dataset.k = ''; revisarAlarmas(); render(); return;
   }
   if (b.id === 'avOn') { activarAvisos(); return; }
-  if (b.id === 'pinCh') { cambiarPin(); return; }
+  if (b.id === 'lgGo') { loginDueno(); return; }
+  if (b.id === 'lgNo') { $('lgModal').hidden = true; return; }
+  if (b.id === 'lgOut') { salirDueno(); return; }
   if (b.dataset.ladd) { const L = view.eqL; L[b.dataset.ladd].push(''); render(); const all = document.querySelectorAll('[data-l^="' + b.dataset.ladd + '-"]'); if (all.length) all[all.length - 1].focus(); return; }
   if (b.dataset.ldel) { const [k, i] = b.dataset.ldel.split('-'); view.eqL[k].splice(+i, 1); const y = scrollY; render(); scrollTo(0, y); return; }
 });
@@ -1831,6 +1808,7 @@ document.addEventListener('input', e => {
   if (view.ru && x.id === 'ruMsg') view.ru.msg = x.value;
   if (view.ru && x.id === 'ruHora') view.ru.hora = x.value;
 });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'lgPass') loginDueno(); });
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.ck) pubActPronto(4000); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { actAbrio(); revisarAlarmas(); } });
 setInterval(() => {
