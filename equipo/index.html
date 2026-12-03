@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1f3a">
-<link rel="icon" href="../goa/icons/favicon-48.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Equipo GOA">
 <title>Equipo Toñeco · Checklist diario</title>
 <style>
 .ped-t{display:flex;gap:6px;margin:10px 0}.ped-t button{flex:1;border:2px solid var(--line);background:#fff;border-radius:12px;padding:9px 4px;font:inherit;font-size:13px;font-weight:700;color:var(--txt)}
@@ -26,6 +32,7 @@ body{padding-bottom:110px}
 button{font:inherit;cursor:pointer}
 .top{background:var(--navy);color:#fff;padding:14px 16px 0;position:sticky;top:0;z-index:20}
 .top .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}.logo{width:38px;height:38px;border-radius:10px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .top h1{font-size:19px;margin:0;line-height:1.2}
 .top h1 small{display:block;font-size:12px;color:var(--gold2);font-weight:600}
 .who{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:10px;padding:8px 12px;font-weight:800;font-size:13px}
@@ -137,6 +144,10 @@ video.vid{width:100%;border-radius:14px;background:#000;display:block}
 .days div{text-align:center;font-size:11px;color:var(--mut)}
 .days b{display:block;margin-top:3px;border-radius:8px;padding:6px 0;color:#fff;font-size:12px}
 #printArea{display:none}
+.cump-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.cump-n{flex:none;min-width:92px;border-radius:18px;padding:10px 8px;color:#fff;text-align:center;font-size:28px;font-weight:900;line-height:1.05;box-shadow:0 6px 18px rgba(15,23,42,.18)}.cump-n small{display:block;font-size:11px;font-weight:700;opacity:.95;margin-top:3px}
+.cb{margin:12px 0}.cb-h{display:flex;justify-content:space-between;gap:8px;font-size:15px}.cb-h span{font-weight:800;white-space:nowrap}.cb-t{height:10px;border-radius:9px;background:#eef2f7;overflow:hidden;margin:6px 0 3px}.cb-t i{display:block;height:100%;border-radius:9px;transition:width .6s}
+.cdias{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:5px}.cdias div{border-radius:10px;padding:5px 2px;text-align:center;line-height:1.1}.cdias small{display:block;font-size:10px;opacity:.9}.cdias b{font-size:14px}
 
 /* ===== Nuevo: editor de equipo, reuniones, actividad y avisos ===== */
 label.mut{display:block;margin:12px 0 6px;font-weight:700;font-size:13px}
@@ -205,7 +216,7 @@ input[type=date],input[type=time]{min-width:0;max-width:100%;-webkit-appearance:
 <body>
 <header class="top">
   <div class="row">
-    <h1 id="hTitle">Equipo Toñeco<small>Checklist diario</small></h1>
+    <div class="brand"><img src="icons/icon-192.png" alt="GOA" class="logo"><h1 id="hTitle">Equipo Toñeco<small>Checklist diario</small></h1></div>
     <button class="who" id="whoBtn" hidden>Cambiar</button>
   </div>
   <nav class="tabs" id="tabs"></nav>
@@ -550,9 +561,9 @@ function render() {
   if (view.mode === 'owner') {
     $('hTitle').innerHTML = 'Panel de ' + esc(OWNER.name) + '<small>' + esc(STORE) + '</small>';
     who.hidden = false; who.textContent = 'Salir';
-    tabs.innerHTML = [['reps', '📥 Reportes'], ['reu', '📣 Reunión'], ['ped', '📋 Pedidos'], ['precios', '💲 Precios'], ['metas', '🎯 Metas'], ['eval', '📊 Evaluación'], ['obs', '✍️ Observación'], ['equipo', '⚙️ Equipo']]
+    tabs.innerHTML = [['reps', '📥 Reportes'], ['cump', '📈 Cumplimiento'], ['reu', '📣 Reunión'], ['ped', '📋 Pedidos'], ['precios', '💲 Precios'], ['metas', '🎯 Metas'], ['eval', '📊 Evaluación'], ['obs', '✍️ Observación'], ['equipo', '⚙️ Equipo']]
       .map(([k, l]) => `<button class="tab ${view.tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('');
-    main.innerHTML = view.tab === 'reu' ? ownerReu() : view.tab === 'metas' ? ownerMetas() : view.tab === 'eval' ? ownerEval() : view.tab === 'obs' ? ownerObs() : view.tab === 'ped' ? ownerPed() : view.tab === 'precios' ? wPrecios() : view.tab === 'equipo' ? ownerEquipo() : ownerReps();
+    main.innerHTML = view.tab === 'cump' ? ownerCump() : view.tab === 'reu' ? ownerReu() : view.tab === 'metas' ? ownerMetas() : view.tab === 'eval' ? ownerEval() : view.tab === 'obs' ? ownerObs() : view.tab === 'ped' ? ownerPed() : view.tab === 'precios' ? wPrecios() : view.tab === 'equipo' ? ownerEquipo() : ownerReps();
     if (view.tab === 'precios') pintarLista();
   } else if (view.mode === 'worker' && S.me && TEAM[S.me]) {
     const t = TEAM[S.me];
@@ -1560,6 +1571,11 @@ async function pubAct() {
     obsL: (S.obsL && S.obsL[S.me]) || {}, reu: (S.reuOk && S.reuOk[S.me]) || null,
     avisos: ('Notification' in window) ? Notification.permission : 'no'
   };
+  // Historial para el reporte de cumplimiento del dueño (42 días de checklist, 10 semanas de rol, 60 días de ventas)
+  const d42 = addD(hoy(), -42), d60 = addD(hoy(), -60), l70 = addD(lunesIso(hoy()), -70);
+  data.hist = {}; Object.entries(S.day || {}).forEach(([k, v]) => { const [w, d] = k.split('|'); if (w === S.me && d >= d42 && v && (v.done.length || v.sent)) data.hist[d] = [Math.round(v.done.filter(id => items.some(x => x.id === id)).length / items.length * 100), v.sent ? 1 : 0]; });
+  data.rolS = {}; Object.entries(S.autoRol || {}).forEach(([k, v]) => { const [w, l] = k.split('|'); if (w === S.me && l >= l70) data.rolS[l] = v; });
+  data.ven = {}; Object.entries(S.ventas || {}).forEach(([k, v]) => { const [w, id, d] = k.split('|'); if (w === S.me && d >= d60 && v) data.ven[id + '|' + d] = v; });
   try { const db = await fbIniciar(); await db.doc(EQ_DOC).set({ act: { [S.me]: data } }, { merge: true }); } catch (e) {}
 }
 function obsKey(o) { return o.id || ('o' + hid(o.f + '|' + o.t)); }
@@ -1824,6 +1840,130 @@ setInterval(() => {
   const y = scrollY; render(); scrollTo(0, y);
 }, 30000);
 
+
+/* =====================================================================
+   📈 Reporte de cumplimiento (metas + responsabilidades + checklist)
+   ===================================================================== */
+function addD(iso, n) { const [y, m, d] = iso.split('-').map(Number); const x = new Date(y, m - 1, d); x.setDate(x.getDate() + n); return hoy(x); }
+function cumRango() {
+  const h = hoy(), p = view.cp || 'sem', l = lunesIso(h);
+  if (p === 'ant') return { desde: addD(l, -7), hasta: addD(l, -1), nom: 'Semana pasada' };
+  if (p === '15') return { desde: addD(h, -14), hasta: h, nom: 'Últimos 15 días' };
+  if (p === 'mes') return { desde: h.slice(0, 8) + '01', hasta: h, nom: 'Este mes' };
+  if (p === 'per') { let a = view.cd || addD(h, -6), b = view.ch || h; if (a > b) [a, b] = [b, a]; return { desde: a, hasta: b, nom: 'Período' }; }
+  return { desde: l, hasta: h, nom: 'Esta semana' };
+}
+function cumData(w, desde, hasta) {
+  const t = TEAM[w], A = (S.act || {})[w] || {}, H = A.hist || {}, fin = hasta > hoy() ? hoy() : hasta, dias = [];
+  for (let d = desde, g = 0; d <= fin && g < 400; d = addD(d, 1), g++) dias.push(d);
+  // ✅ Checklist día por día (reporte enviado > registro en la nube)
+  const pd = dias.map(d => {
+    const r = S.reps.find(x => x.w === w && x.d === d);
+    if (r && r.n) return { d, p: Math.round(r.ok.length / r.n * 100), env: 1, r };
+    const v = H[d]; if (v != null) return { d, p: Array.isArray(v) ? v[0] : v, env: Array.isArray(v) ? v[1] : 0 };
+    return { d, p: null, env: 0 };
+  });
+  const con = pd.filter(x => x.p !== null);
+  const chk = con.length ? Math.round(con.reduce((a, x) => a + x.p, 0) / con.length) : null;
+  const falla = {}; pd.forEach(x => x.r && x.r.no.forEach(id => falla[id] = (falla[id] || 0) + 1));
+  const top = Object.entries(falla).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id, n]) => ({ t: textOf(w, id), n }));
+  const nov = pd.filter(x => x.r && x.r.nov && x.r.nov.trim()).map(x => ({ d: x.d, t: x.r.nov.trim() }));
+  // 👤 Responsabilidades (autoevaluación semanal del rol)
+  const sem = [...new Set(dias.map(lunesIso))], ids = (t.rol || []).map(hid);
+  const marc = sem.map(l => (A.rolS || {})[l] || (S.autoRol || {})[w + '|' + l] || null).filter(Boolean);
+  const resp = (t.rol || []).map((txt, i) => ({ t: txt, n: marc.filter(L => L.includes(ids[i])).length, de: marc.length }));
+  const rol = marc.length && ids.length ? Math.round(resp.reduce((a, r) => a + r.n / r.de * 100, 0) / resp.length) : null;
+  // 🎯 Metas de venta que tocan el período
+  const V = Object.assign({}, A.ven || {}); Object.entries(S.ventas || {}).forEach(([k, v]) => { if (k.startsWith(w + '|')) V[k.slice(w.length + 1)] = Math.max(v, V[k.slice(w.length + 1)] || 0); });
+  const metas = metasDe(w).filter(m => !(m.hasta < desde || m.desde > hasta)).map(m => {
+    let tot = 0; Object.entries(V).forEach(([k, v]) => { const [id, d] = k.split('|'); if (id === m.id && d >= m.desde && d <= m.hasta) tot += v; });
+    S.reps.forEach(r => { if (r.w === w && r.d >= m.desde && r.d <= m.hasta) (r.mv || []).forEach(x => { if (x.p === m.producto) tot = Math.max(tot, x.tot || 0); }); });
+    return { p: m.producto, meta: m.meta, tot, premio: m.premio, desde: m.desde, hasta: m.hasta, pct: Math.min(100, Math.round(tot / m.meta * 100)) };
+  });
+  const met = metas.length ? Math.round(metas.reduce((a, m) => a + m.pct, 0) / metas.length) : null;
+  // ✍️ Observaciones del período
+  const lei = A.obsL || {}, obs = (S.obs[w] || []).filter(o => o.f >= desde && o.f <= hasta).map(o => ({ f: o.f, t: o.t, leida: !!lei[obsKey(o)] }));
+  // Nota general con los mismos pesos de la autoevaluación
+  const P = AUTO.peso; let num = 0, den = 0;
+  if (chk !== null) { num += chk * P.check; den += P.check; }
+  if (rol !== null) { num += rol * P.rol; den += P.rol; }
+  if (met !== null) { num += met * P.meta; den += P.meta; }
+  const total = den ? Math.round(num / den) : null;
+  const nota = total === null ? 'Sin datos' : total >= 90 ? 'Excelente' : total >= AUTO.minimo ? 'Cumple' : total >= 70 ? 'Puede mejorar' : 'Necesita mejorar';
+  return { w, desde, hasta: fin, dias: pd, nd: dias.length, con: con.length, env: pd.filter(x => x.env).length, chk, top, nov, resp, rol, semRol: marc.length, semTot: sem.length, metas, met, obs, total, nota };
+}
+function cumBar(lbl, p, det) {
+  return `<div class="cb"><div class="cb-h"><b>${lbl}</b><span style="color:${p === null ? 'var(--mut)' : color(p)}">${p === null ? 'sin datos' : p + '%'}</span></div><div class="cb-t"><i style="width:${p || 0}%;background:${p === null ? '#cbd5e1' : color(p)}"></i></div>${det ? `<small class="mut">${det}</small>` : ''}</div>`;
+}
+function ownerCump() {
+  const R = cumRango(), w = view.cw || 'todos', P = [['sem', 'Esta semana'], ['ant', 'Semana pasada'], ['15', '15 días'], ['mes', 'Este mes'], ['per', '📅 Elegir']];
+  let h = `<div class="chips">${[['todos', '👥 Todos'], ...Object.entries(TEAM).map(([k, t]) => [k, t.name])].map(([k, n]) => `<button class="chip ${w === k ? 'on' : ''}" data-cw="${k}">${esc(n)}</button>`).join('')}</div>
+  <div class="chips">${P.map(([k, n]) => `<button class="chip ${(view.cp || 'sem') === k ? 'on' : ''}" data-cp="${k}">${n}</button>`).join('')}</div>`;
+  if ((view.cp || 'sem') === 'per') h += `<div class="card dos"><div><label class="mut">Desde</label><input type="date" id="cDesde" value="${R.desde}"></div><div><label class="mut">Hasta</label><input type="date" id="cHasta" value="${R.hasta}"></div></div>`;
+  if (w === 'todos') {
+    const L = Object.keys(TEAM).map(k => cumData(k, R.desde, R.hasta));
+    h += `<div class="card"><h2>📈 Cumplimiento del equipo</h2><p class="mut">${R.nom} · ${fechaBonita(R.desde)} al ${fechaBonita(L[0] ? L[0].hasta : R.hasta)}</p>` +
+      L.map(e => `<div class="rep" data-cw="${e.w}"><div class="pct" style="background:${e.total === null ? '#94a3b8' : color(e.total)}">${e.total === null ? '—' : e.total + '%'}</div><div style="flex:1;min-width:0"><b>${esc(TEAM[e.w].name)}</b> <span class="mut">· ${e.nota}</span><br><small class="mut">✅ ${e.chk === null ? '—' : e.chk + '%'} · 👤 ${e.rol === null ? '—' : e.rol + '%'} · 🎯 ${e.met === null ? '—' : e.met + '%'} · ${e.con}/${e.nd} días</small></div><span class="mut">›</span></div>`).join('') +
+      `<button class="btn wa" id="cWaT">📤 Mandarme el resumen por WhatsApp</button><button class="btn gold" id="cPrT">🖨️ Imprimir resumen</button></div>`;
+    return h;
+  }
+  const e = cumData(w, R.desde, R.hasta), t = TEAM[w];
+  h += `<div class="card cump"><div class="cump-h"><div><h2 style="margin:0">${esc(t.name)}</h2><small class="mut">${esc(t.puesto || '')} · ${fechaBonita(e.desde)} al ${fechaBonita(e.hasta)}</small></div>
+    <div class="cump-n" style="background:${e.total === null ? '#94a3b8' : color(e.total)}">${e.total === null ? '—' : e.total + '%'}<small>${e.nota}</small></div></div>
+    ${cumBar('✅ Checklist diario', e.chk, `${e.con} de ${e.nd} días con registro · ${e.env} reportes enviados`)}
+    ${cumBar('👤 Responsabilidades', e.rol, e.semRol ? `Se autoevaluó ${e.semRol} de ${e.semTot} ${e.semTot === 1 ? 'semana' : 'semanas'}` : 'No ha marcado su autoevaluación en este período')}
+    ${cumBar('🎯 Metas de venta', e.met, e.metas.length ? '' : 'Sin metas en este período')}
+    <p class="mut" style="margin:6px 0 0;font-size:12px">Mínimo exigido: ${AUTO.minimo}% · pesos: checklist ${AUTO.peso.check}%, rol ${AUTO.peso.rol}%, metas ${AUTO.peso.meta}%</p></div>`;
+  h += `<div class="card"><h3 style="margin-top:0">👤 Responsabilidades</h3>${e.resp.length ? `<ul class="lst">${e.resp.map(r => `<li>${!r.de ? '▫️' : r.n === r.de ? '✅' : r.n ? '🟡' : '❌'} ${esc(r.t)} ${r.de ? `<span class="mut">(${r.n}/${r.de})</span>` : ''}</li>`).join('')}</ul>` : '<p class="mut">No tiene responsabilidades cargadas.</p>'}
+    <h3>🎯 Metas</h3>${e.metas.length ? e.metas.map(m => `<div class="cb"><div class="cb-h"><b>${esc(m.p)}</b><span>${m.tot} de ${m.meta}</span></div><div class="cb-t"><i style="width:${m.pct}%;background:${color(m.pct)}"></i></div><small class="mut">${fechaBonita(m.desde)} al ${fechaBonita(m.hasta)}${m.premio ? ' · premio: ' + esc(m.premio) : ''}</small></div>`).join('') : '<p class="mut">Sin metas.</p>'}
+    <h3>📅 Día por día</h3><div class="cdias">${e.dias.map(x => `<div title="${x.d}" style="background:${x.p === null ? '#e2e8f0' : color(x.p)};color:${x.p === null ? 'var(--mut)' : '#fff'}"><small>${fechaBonita(x.d).split(' ')[0]}</small><b>${x.p === null ? '·' : x.p}</b></div>`).join('')}</div>
+    <h3>❌ Tareas que más dejó de hacer</h3><ul class="lst">${e.top.length ? e.top.map(x => `<li>${esc(x.t)} <span class="mut">(${x.n})</span></li>`).join('') : '<li class="mut">Ninguna registrada 👏</li>'}</ul>
+    <h3>✍️ Observaciones</h3>${e.obs.length ? `<ul class="lst">${e.obs.map(o => `<li>${o.leida ? '✅' : '⏳'} <small class="mut">${fechaBonita(o.f)}</small> ${esc(o.t)}</li>`).join('')}</ul>` : '<p class="mut">Ninguna en este período.</p>'}
+    ${e.nov.length ? `<h3>📝 Novedades que reportó</h3><ul class="lst">${e.nov.map(n => `<li><small class="mut">${fechaBonita(n.d)}</small> ${esc(n.t)}</li>`).join('')}</ul>` : ''}</div>
+  <div class="card"><h3 style="margin-top:0">🤝 Para la reunión</h3><textarea id="cCom" placeholder="Acuerdos, compromisos y qué debe mejorar…">${esc(view.cc || '')}</textarea>
+    <button class="btn gold" id="cPr">🖨️ Imprimir reporte</button>
+    <div class="btns2"><button class="btn wa" id="cWa">📤 A ${esc(t.name)}</button><button class="btn ghost" id="cWaMe">📲 A mí</button></div></div>`;
+  return h;
+}
+function cumTexto(e, com) {
+  const t = TEAM[e.w], f = p => p === null ? 'sin datos' : p + '%';
+  let s = `📈 *REPORTE DE CUMPLIMIENTO*\n${STORE}\n\nTrabajador: ${t.name}${t.puesto ? '\nPuesto: ' + t.puesto : ''}\nPeríodo: ${fechaBonita(e.desde)} al ${fechaBonita(e.hasta)}\n\n`;
+  s += `*RESULTADO: ${f(e.total)}* — ${e.nota} (mínimo ${AUTO.minimo}%)\n✅ Checklist: ${f(e.chk)} (${e.con} de ${e.nd} días)\n👤 Responsabilidades: ${f(e.rol)}\n🎯 Metas: ${f(e.met)}\n`;
+  if (e.resp.length) s += `\nResponsabilidades:\n` + e.resp.map(r => `${!r.de ? '▫️' : r.n === r.de ? '✅' : r.n ? '🟡' : '❌'} ${r.t}${r.de ? ` (${r.n}/${r.de})` : ''}`).join('\n') + '\n';
+  if (e.metas.length) s += `\nMetas de venta:\n` + e.metas.map(m => `• ${m.p}: ${m.tot} de ${m.meta} (${m.pct}%)`).join('\n') + '\n';
+  if (e.top.length) s += `\nA mejorar:\n` + e.top.map(x => `• ${x.t} (${x.n})`).join('\n') + '\n';
+  if (e.obs.length) s += `\nObservaciones: ${e.obs.length} (${e.obs.filter(o => o.leida).length} leídas)\n`;
+  if (com && com.trim()) s += `\n🤝 Acuerdos:\n${com.trim()}\n`;
+  return s + `\nFirma trabajador: ____________\nFirma ${OWNER.name}: ____________`;
+}
+function cumTextoEquipo(R) {
+  const f = p => p === null ? '—' : p + '%';
+  return `📈 *CUMPLIMIENTO DEL EQUIPO*\n${STORE}\n${R.nom}: ${fechaBonita(R.desde)} al ${fechaBonita(R.hasta > hoy() ? hoy() : R.hasta)}\n\n` +
+    Object.keys(TEAM).map(k => { const e = cumData(k, R.desde, R.hasta); return `*${TEAM[k].name}: ${f(e.total)}* — ${e.nota}\n   ✅ ${f(e.chk)} · 👤 ${f(e.rol)} · 🎯 ${f(e.met)}`; }).join('\n\n');
+}
+function cumImprimir(txt, tit) {
+  $('printArea').innerHTML = `<h4>${esc(STORE)}</h4><div class="c">${esc(tit)}</div><hr><pre style="white-space:pre-wrap;margin:0;font:inherit">${esc(txt.replace(/\*/g, '').split('\n').slice(3).join('\n'))}</pre>`;
+  window.print();
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-cw],[data-cp],#cPr,#cWa,#cWaMe,#cWaT,#cPrT'); if (!b || view.mode !== 'owner') return;
+  if (b.dataset.cw) { view.cw = b.dataset.cw; render(); scrollTo(0, 0); return; }
+  if (b.dataset.cp) { view.cp = b.dataset.cp; const y = scrollY; render(); scrollTo(0, y); return; }
+  const R = cumRango();
+  if (b.id === 'cWaT') { openWa(cumTextoEquipo(R), OWNER.wa); return; }
+  if (b.id === 'cPrT') { cumImprimir(cumTextoEquipo(R), 'Cumplimiento del equipo'); return; }
+  const e = cumData(view.cw, R.desde, R.hasta), com = ($('cCom') || {}).value || '';
+  if (b.id === 'cPr') cumImprimir(cumTexto(e, com), 'Reporte de cumplimiento');
+  if (b.id === 'cWa') openWa(cumTexto(e, com), TEAM[view.cw].wa || '');
+  if (b.id === 'cWaMe') openWa(cumTexto(e, com), OWNER.wa);
+});
+document.addEventListener('input', ev => { if (ev.target.id === 'cCom') view.cc = ev.target.value; });
+document.addEventListener('change', ev => {
+  const c = ev.target;
+  if ((c.id === 'cDesde' || c.id === 'cHasta') && /^\d{4}-\d{2}-\d{2}$/.test(c.value)) { view[c.id === 'cDesde' ? 'cd' : 'ch'] = c.value; const y = scrollY; render(); scrollTo(0, y); }
+  if (c.dataset && c.dataset.arol) pubActPronto(3000);
+});
+document.addEventListener('click', ev => { if (ev.target.closest('[data-vm]')) pubActPronto(3000); });
 
 /* =====================================================================
    Arranque
