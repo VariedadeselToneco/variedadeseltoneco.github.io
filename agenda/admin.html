@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1033">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="icons/favicon-48.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Panel AgendaPro</title>
+<style>
+:root{--bg:#0a1033;--card:#111b4d;--tx:#e8eeff;--mu:#8795c4;--ac:#4da3ff;--ac2:#ff9a2e;--ok:#2be3a8;--bd:#25328a;--gl:rgba(77,163,255,.25)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;background-image:radial-gradient(circle at 85% -10%,var(--gl),transparent 45%),radial-gradient(circle at -10% 30%,rgba(247,147,30,.12),transparent 40%)}
+.app{max-width:900px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+header img{width:50px;height:50px;border-radius:14px;box-shadow:0 0 14px var(--gl)}
+header h1{font-size:19px;margin:0;letter-spacing:.5px}header small{display:block;color:var(--ac2);font-weight:700;font-size:11px;letter-spacing:.6px}
+.sp{flex:1}
+.ghost{background:var(--card);border:1px solid var(--bd);color:var(--tx);border-radius:12px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;border:0;border-radius:12px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 0 16px var(--gl)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px;margin-bottom:12px}
+.card h2{margin:0 0 12px;font-size:15px;color:var(--mu);text-transform:uppercase;letter-spacing:1px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+@media(max-width:640px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:linear-gradient(135deg,var(--card),transparent);border:1px solid var(--bd);border-radius:18px;padding:14px;box-shadow:0 0 22px var(--gl)}
+.kpi b{display:block;font-size:30px;line-height:1.1}.kpi span{color:var(--mu);font-size:12px}
+.kpi.hi b{background:linear-gradient(135deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px}
+.bars div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.bars i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,var(--ac2),var(--ac));min-height:2px}
+.bars em{font-style:normal;font-size:10px;color:var(--tx);margin-bottom:2px}.bars small{font-size:9px;color:var(--mu);margin-top:4px;white-space:nowrap}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tools input{flex:1 1 200px;min-width:0;background:var(--bg);border:1px solid var(--bd);color:var(--tx);border-radius:12px;padding:11px;font:inherit;font-size:15px;outline:0}
+.u{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--bd)}.u:last-child{border-bottom:0}
+.av{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:800;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff}
+.u .i{flex:1;min-width:0}.u .i b{display:block;word-break:break-word}.u .i a{color:var(--ac);font-size:13px;text-decoration:none;word-break:break-all}
+.u .m{text-align:right;font-size:11px;color:var(--mu);flex:none}
+.pill{display:inline-block;font-size:10px;font-weight:700;border-radius:999px;padding:2px 7px;margin-left:4px}.p1{background:rgba(43,227,168,.15);color:var(--ok)}.p2{background:rgba(255,154,46,.15);color:var(--ac2)}
+.del{flex:none;background:none;border:0;color:var(--mu);font-size:16px;cursor:pointer;padding:6px}
+.empty{text-align:center;color:var(--mu);padding:24px}
+.lg{max-width:380px;margin:12vh auto 0;text-align:center}.lg img{width:86px;height:86px;border-radius:24px;box-shadow:0 0 30px var(--gl)}
+.lg input{width:100%;background:var(--card);border:1px solid var(--bd);color:var(--tx);border-radius:14px;padding:14px;font:inherit;font-size:16px;margin-bottom:10px;outline:0}
+.lg .btn{width:100%}.err{color:#ef4444;min-height:20px;font-size:14px}
+.link{background:none;border:0;color:var(--ac);font:inherit;font-size:13px;cursor:pointer;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0d1530;border:1px solid var(--bd);border-radius:999px;padding:10px 18px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none}.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="app" id="app"><div class="empty">Cargando…</div></div>
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+var DUENO="goabusinessvzla@gmail.com",FBC={apiKey:"AIzaSyDeWewWGToWWBaFbIhHq9zQCPjVAD37E5s",authDomain:"goa-business-a308f.firebaseapp.com",projectId:"goa-business-a308f",appId:"1:732285068345:web:ae1f23baed5d8cf7f819e8"};
+var $=function(i){return document.getElementById(i)},L=[],q="",au,db,un;
+function esc(s){var d=document.createElement("div");d.textContent=s==null?"":String(s);return d.innerHTML}
+function toast(t){$("toast").textContent=t;$("toast").className="toast on";clearTimeout(toast.t);toast.t=setTimeout(function(){$("toast").className="toast"},2200)}
+function js(s){return new Promise(function(ok,no){var x=document.createElement("script");x.src=s;x.onload=ok;x.onerror=no;document.head.appendChild(x)})}
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function ms(t){return t&&t.toMillis?t.toMillis():0}
+var V="https://www.gstatic.com/firebasejs/10.14.1/";
+js(V+"firebase-app-compat.js").then(function(){return Promise.all([js(V+"firebase-auth-compat.js"),js(V+"firebase-firestore-compat.js")])}).then(function(){
+ var app=firebase.initializeApp(FBC);au=app.auth();db=app.firestore();
+ au.onAuthStateChanged(function(u){if(u&&!u.isAnonymous&&String(u.email).toLowerCase()===DUENO)panel();else login()});
+}).catch(function(){$("app").innerHTML='<div class="empty">📶 Sin conexión. Revisa tu internet y recarga.</div>'});
+
+function login(){if(un){un();un=null}
+ $("app").innerHTML='<div class="lg"><img src="icons/icon-192.png" alt="GOA"><h2>Panel AgendaPro</h2><p style="color:var(--mu)">Entra con el correo y clave de tu Panel de licencias de GOA.</p><input type="email" id="lm" value="'+DUENO+'" autocomplete="username"><input type="password" id="lp" placeholder="Clave" autocomplete="current-password"><button class="btn" id="lg">Entrar</button><p class="err" id="le"></p><button class="link" id="lo">¿Olvidaste tu clave?</button></div>';
+ $("lp").focus();$("lp").onkeydown=function(e){if(e.key==="Enter")entrar()};$("lg").onclick=entrar;
+ $("lo").onclick=function(){au.sendPasswordResetEmail($("lm").value.trim()).then(function(){$("le").style.color="var(--ok)";$("le").textContent="Te enviamos un correo para cambiar la clave."}).catch(function(){$("le").textContent="No se pudo enviar el correo."})};
+}
+function entrar(){var m=$("lm").value.trim().toLowerCase(),p=$("lp").value;if(!p){$("le").textContent="Escribe tu clave";return}$("le").textContent="Entrando…";
+ au.signInWithEmailAndPassword(m,p).then(function(r){if(String(r.user.email).toLowerCase()!==DUENO){au.signOut();$("le").textContent="Esa cuenta no tiene acceso."}else panel()})
+ .catch(function(e){var c=String(e&&e.code);$("le").textContent=/wrong-password|invalid-credential|invalid-login/.test(c)?"Clave incorrecta":/too-many/.test(c)?"Muchos intentos. Espera unos minutos.":"No se pudo entrar ("+c+")"})}
+
+function panel(){if(un){un();un=null}
+ $("app").innerHTML='<header><img src="icons/icon-192.png" alt="GOA"><div><h1>PANEL AgendaPro</h1><small>Growth | Organización | Aceleración</small></div><div class="sp"></div><button class="ghost" id="out">Salir</button></header><div id="body"><div class="empty">Cargando usuarios…</div></div>';
+ $("out").onclick=function(){au.signOut()};
+ un=db.collection("regalos").doc("agenda").collection("usuarios").onSnapshot(function(s){L=s.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return ms(b.creado)-ms(a.creado)});pintar()},
+  function(e){$("body").innerHTML='<div class="card empty">⚠️ No se pudieron leer los usuarios ('+esc(e.code||e.message)+').</div>'});
+}
+function pintar(){
+ var hoy=iso(new Date()),hace7=Date.now()-7*864e5,porDia={},dias=[];
+ for(var i=13;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var k=iso(d);porDia[k]=0;dias.push(k)}
+ L.forEach(function(u){var c=ms(u.creado);if(c){var k=iso(new Date(c));if(k in porDia)porDia[k]++}});
+ var tot=L.length,inst=L.filter(function(u){return u.inst}).length,act=L.filter(function(u){return ms(u.ult)>=hace7}).length,nue=porDia[hoy]||0,mx=Math.max.apply(null,dias.map(function(k){return porDia[k]}).concat([1]));
+ var f=q?L.filter(function(u){return (u.n+" "+u.e).toLowerCase().indexOf(q)>=0}):L;
+ var h='<div class="kpis"><div class="kpi hi"><b>'+tot+'</b><span>Registrados</span></div><div class="kpi"><b>'+inst+'</b><span>Instalaron la app</span></div><div class="kpi"><b>'+act+'</b><span>Activos (7 días)</span></div><div class="kpi"><b>'+nue+'</b><span>Nuevos hoy</span></div></div>';
+ h+='<div class="card"><h2>Nuevos por día (14 días)</h2><div class="bars">'+dias.map(function(k){var n=porDia[k],p=k.split("-");return '<div><em>'+(n||"")+'</em><i style="height:'+Math.round(n/mx*90)+'%"></i><small>'+p[2]+'/'+p[1]+'</small></div>'}).join("")+'</div></div>';
+ h+='<div class="card"><h2>Usuarios ('+f.length+')</h2><div class="tools"><input id="qq" placeholder="🔎 Buscar nombre o correo" value="'+esc(q)+'"><button class="btn" id="csv">⬇ Excel (CSV)</button><button class="ghost" id="cp">📋 Copiar correos</button></div>';
+ h+=f.length?f.map(function(u){var c=ms(u.creado),ul=ms(u.ult);return '<div class="u"><div class="av">'+esc((u.n||"?").charAt(0).toUpperCase())+'</div><div class="i"><b>'+esc(u.n)+(u.inst?'<span class="pill p1">Instalada</span>':'')+(u.acepta?'':'<span class="pill p2">Sin novedades</span>')+'</b><a href="mailto:'+esc(u.e)+'">'+esc(u.e)+'</a></div><div class="m">'+(c?new Date(c).toLocaleDateString("es",{day:"2-digit",month:"short"}):"")+'<br>'+esc(u.so||"")+'<br>'+(ul?"visto "+new Date(ul).toLocaleDateString("es",{day:"2-digit",month:"short"}):"")+'</div><button class="del" data-del="'+esc(u.id)+'" title="Borrar sus datos">🗑</button></div>'}).join(""):'<div class="empty">'+(q?"Nadie coincide con la búsqueda.":"Todavía no hay registrados. ¡Comparte la app! 🚀")+'</div>';
+ h+='</div>';
+ $("body").innerHTML=h;
+ $("qq").oninput=function(){q=this.value.trim().toLowerCase();var p=this.selectionStart;pintar();$("qq").focus();$("qq").setSelectionRange(p,p)};
+ $("csv").onclick=function(){var fila=function(a){return a.map(function(x){x=x==null?"":String(x);return /[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(";")};
+  var t="﻿"+fila(["Nombre","Correo","Acepta novedades","Instalada","Sistema","Registrado","Última vez","Versión"])+"\n"+L.map(function(u){return fila([u.n,u.e,u.acepta?"Sí":"No",u.inst?"Sí":"No",u.so,ms(u.creado)?new Date(ms(u.creado)).toLocaleString("es"):"",ms(u.ult)?new Date(ms(u.ult)).toLocaleString("es"):"",u.ver])}).join("\n");
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv;charset=utf-8"}));a.download="AgendaPro-usuarios-"+iso(new Date())+".csv";document.body.appendChild(a);a.click();a.remove()};
+ Array.prototype.forEach.call(document.querySelectorAll("[data-del]"),function(b){b.onclick=function(){var u=L.filter(function(x){return x.id===b.dataset.del})[0];if(u&&confirm("¿Borrar los datos de "+u.n+" ("+u.e+")?"))db.collection("regalos").doc("agenda").collection("usuarios").doc(u.id).delete().then(function(){toast("🗑 Borrado")}).catch(function(){toast("No se pudo borrar")})}});
+ $("cp").onclick=function(){var m=L.filter(function(u){return u.acepta}).map(function(u){return u.e});var t=m.join(", ");(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast("📋 "+m.length+" correos copiados (los que aceptan novedades)")}).catch(function(){prompt("Copia los correos:",t)})};
+}
+})();
+</script>
+</body>
+</html>
