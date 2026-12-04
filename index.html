@@ -45,6 +45,9 @@
         <p class="text-xs text-slate-300 font-medium"><i class="fa-solid fa-location-dot text-red-400 mr-1"></i> Carrera 8 entre 11 y 12</p>
       </div>
       <div class="flex gap-2 items-center">
+        <button onclick="compartirCatalogo()" title="Compartir catálogo" aria-label="Compartir catálogo" class="bg-green-600 hover:bg-green-500 text-white p-3 rounded-2xl font-bold shadow-lg transition duration-200">
+          <i class="fa-solid fa-share-nodes text-lg"></i>
+        </button>
         <button onclick="requestAdminAccess()" title="Módulo Admin" class="bg-slate-700 hover:bg-slate-600 text-amber-400 p-3 rounded-2xl border border-slate-600 font-bold shadow-lg transition duration-200">
           <i class="fa-solid fa-lock text-lg"></i>
         </button>
@@ -82,6 +85,11 @@
     </div>
   </div></div>
   <script>
+  function compartirCatalogo(){
+    var url='https://variedadeseltoneco.github.io/',txt='🛒 ¡Mira el catálogo de Variedades el Toñeco con precios al día! Arma tu pedido y envíalo por WhatsApp 👇';
+    if(navigator.share){navigator.share({title:'Variedades el Toñeco · Catálogo',text:txt,url:url}).catch(function(){});return}
+    window.open('https://wa.me/?text='+encodeURIComponent(txt+'\n'+url),'_blank');
+  }
   (function(){
     var $=function(i){return document.getElementById(i)},dp=null,ua=navigator.userAgent;
     var app=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
