@@ -1,7 +1,7 @@
 {
   "id": "/equipo/",
-  "name": "Equipo GOA · Variedades el Toñeco",
-  "short_name": "Equipo GOA",
+  "name": "Variedades el Toñeco - Equipo",
+  "short_name": "Toñeco Equipo",
   "description": "Checklist diario, metas, reuniones y cumplimiento del equipo.",
   "lang": "es",
   "start_url": "./",

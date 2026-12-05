@@ -1,7 +1,7 @@
 {
   "id": "/equipo/?admin=1",
-  "name": "Panel GOA · Equipo Toñeco",
-  "short_name": "Panel GOA",
+  "name": "Variedades el Toñeco - Panel del Equipo",
+  "short_name": "Toñeco Panel",
   "description": "Checklist diario, metas, reuniones y cumplimiento del equipo.",
   "lang": "es",
   "start_url": "./?admin=1",
