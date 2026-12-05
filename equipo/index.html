@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1f3a">
 <link rel="manifest" id="mfLink" href="manifest.webmanifest">
-<script>if (/[?&]admin=1/.test(location.search)) document.getElementById('mfLink').href = 'manifest-admin.webmanifest';</script>
+<script>var MODO_ADMIN = /[?&]admin=1/.test(location.search); if (MODO_ADMIN) document.getElementById('mfLink').href = 'manifest-admin.webmanifest';</script>
 <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -517,7 +517,7 @@ function color(p) { return p >= 90 ? '#16a34a' : p >= 70 ? '#ca8a04' : '#dc2626'
 function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1900); }
 function enc(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function dec(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return JSON.parse(decodeURIComponent(escape(atob(s)))); }
-function pageUrl() { return location.href.split('#')[0].split('?')[0]; }
+function pageUrl() { return location.href.split('#')[0].split('?')[0] + (MODO_ADMIN ? '?admin=1' : ''); }
 function openWa(text, num) { const u = 'https://wa.me/' + (num || '') + '?text=' + encodeURIComponent(text); const w = window.open(u, '_blank'); if (!w) location.href = u; }
 
 /* =====================================================================
@@ -561,7 +561,7 @@ function render() {
   const main = $('main'), tabs = $('tabs'), who = $('whoBtn');
   if (view.mode === 'owner') {
     $('hTitle').innerHTML = 'Panel de ' + esc(OWNER.name) + '<small>' + esc(STORE) + '</small>';
-    who.hidden = false; who.textContent = 'Salir';
+    who.hidden = MODO_ADMIN; who.textContent = 'Salir';
     tabs.innerHTML = [['reps', '📥 Reportes'], ['cump', '📈 Cumplimiento'], ['reu', '📣 Reunión'], ['ped', '📋 Pedidos'], ['precios', '💲 Precios'], ['metas', '🎯 Metas'], ['eval', '📊 Evaluación'], ['obs', '✍️ Observación'], ['equipo', '⚙️ Equipo']]
       .map(([k, l]) => `<button class="tab ${view.tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('');
     main.innerHTML = view.tab === 'cump' ? ownerCump() : view.tab === 'reu' ? ownerReu() : view.tab === 'metas' ? ownerMetas() : view.tab === 'eval' ? ownerEval() : view.tab === 'obs' ? ownerObs() : view.tab === 'ped' ? ownerPed() : view.tab === 'precios' ? wPrecios() : view.tab === 'equipo' ? ownerEquipo() : ownerReps();
@@ -575,6 +575,11 @@ function render() {
       .map(([k, l]) => `<button class="tab ${view.tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('');
     main.innerHTML = view.tab === 'precios' ? wPrecios() : view.tab === 'fact' ? wFact() : view.tab === 'rol' ? wRol() : view.tab === 'metas' ? wMetas() : view.tab === 'obs' ? wObs() : view.tab === 'auto' ? wAuto() : wCheck();
     if (view.tab === 'precios') pintarLista();
+  } else if (MODO_ADMIN) {
+    $('hTitle').innerHTML = 'Panel de ' + esc(OWNER.name) + '<small>' + esc(STORE) + '</small>';
+    who.hidden = true; tabs.innerHTML = '';
+    main.innerHTML = loginAdminHtml();
+    setTimeout(() => { const p = $('lgPass'); if (p && !p.value) p.focus(); }, 50);
   } else {
     $('hTitle').innerHTML = 'Equipo Toñeco<small>Checklist diario</small>';
     who.hidden = true; tabs.innerHTML = '';
@@ -582,6 +587,15 @@ function render() {
   }
 }
 
+function loginAdminHtml() {
+  return `<div class="card" style="text-align:center"><div style="font-size:50px;line-height:1">🔐</div><h2>Panel de ${esc(OWNER.name)}</h2>
+    <p class="mut">Entra una sola vez con el correo y la clave de tu Panel de licencias de GOA. Este teléfono queda con la sesión abierta.</p>
+    <input type="email" id="lgMail" value="${CORREO_DUENO}" autocomplete="username">
+    <input type="password" id="lgPass" placeholder="Clave" autocomplete="current-password" style="margin-top:8px">
+    <button class="btn pri" id="lgGo" style="margin-top:10px">Entrar</button>
+    <button type="button" id="lgOlv" style="border:0;background:none;color:#2563eb;font-weight:700;margin-top:12px;font-size:14px">¿Olvidaste tu clave?</button>
+    <p class="mut" id="lgErr" style="color:#dc2626;min-height:20px;margin-top:8px"></p></div>`;
+}
 function picker() {
   return `<div class="card"><h2>¿Quién eres?</h2><p class="mut">Escoge tu nombre. Este teléfono lo recordará.</p>
     <div class="pick">${Object.entries(TEAM).map(([k, t]) =>
@@ -1503,6 +1517,7 @@ function revisarDueno() {
 async function entrarDueno() {
   try { await fbIniciar(); } catch (e) { toast('📶 Necesitas internet para entrar al panel'); return; }
   if (esCuentaDueno(FB_AUTH.currentUser)) { S.owner = true; save(); view = { mode: 'owner', tab: 'reps' }; render(); return; }
+  if (MODO_ADMIN) { view = { mode: null, tab: 'check' }; render(); return; }
   let m = $('lgModal');
   if (!m) { m = document.createElement('div'); m.id = 'lgModal'; m.className = 'modal'; document.body.appendChild(m); }
   m.innerHTML = `<div class="box lgBox"><div style="font-size:50px;line-height:1">🔐</div><h2>Panel de ${esc(OWNER.name)}</h2>
@@ -1518,12 +1533,13 @@ async function loginDueno() {
   if (!pass) { err.textContent = 'Escribe tu clave'; return; }
   err.textContent = 'Entrando…';
   try {
+    await fbIniciar();
     const anon = FB_AUTH.currentUser && FB_AUTH.currentUser.isAnonymous ? FB_AUTH.currentUser : null;
     const r = await FB_AUTH.signInWithEmailAndPassword(mail, pass);
     await r.user.reload();
     if (!esCuentaDueno(FB_AUTH.currentUser)) { await FB_AUTH.signOut(); err.textContent = 'Esa cuenta no es la del dueño.'; return; }
     if (anon) anon.delete().catch(() => {});
-    $('lgModal').hidden = true; S.owner = true; S.pin = null; save();
+    if ($('lgModal')) $('lgModal').hidden = true; S.owner = true; S.pin = null; save();
     view = { mode: 'owner', tab: 'reps' }; render(); toast('✅ Bienvenido, ' + OWNER.name);
   } catch (e) {
     const c = String((e && e.code) || '');
@@ -2055,7 +2071,7 @@ if ('Notification' in window && Notification.permission === 'granted') swListo()
 cargarEquipoNube();
 setTimeout(function(){ reintentarPub().catch(function(){}); }, 4000);
 window.addEventListener('online', function(){ reintentarPub().catch(function(){}); });
-if (/[?&]admin=1/.test(location.search) && !S.owner) setTimeout(entrarDueno, 300);
+if (MODO_ADMIN) { if (S.owner) { view = { mode: 'owner', tab: 'reps' }; render(); } fbIniciar().catch(() => { if (!S.owner) toast('📶 Necesitas internet para entrar al panel'); }); }
 </script>
 </body>
 </html>
