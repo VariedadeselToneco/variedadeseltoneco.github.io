@@ -1,0 +1,18 @@
+{
+  "id": "/panel/",
+  "name": "Panel GOA Business",
+  "short_name": "Panel GOA",
+  "description": "Licencias del Sistema GOA y de Control de Gastos, y control de AgendaPro.",
+  "lang": "es",
+  "start_url": "/panel/",
+  "scope": "/panel/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1038",
+  "theme_color": "#0b1038",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
