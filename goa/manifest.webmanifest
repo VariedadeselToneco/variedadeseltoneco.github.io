@@ -1,11 +1,11 @@
 {
-  "id": "/goa/",
+  "id": "/goa/sistema",
   "name": "Variedades el Toñeco - Sistema",
   "short_name": "Toñeco Sistema",
   "description": "Punto de venta, inventario, cotizaciones y reportes para emprendedores, en Bs y $.",
   "lang": "es",
   "dir": "ltr",
-  "start_url": "./",
+  "start_url": "./?app=sistema",
   "scope": "./",
   "display": "standalone",
   "display_override": [
