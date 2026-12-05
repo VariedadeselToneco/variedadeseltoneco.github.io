@@ -1,10 +1,10 @@
 {
-  "id": "/",
+  "id": "/catalogo",
   "name": "Variedades el Toñeco - Catálogo",
   "short_name": "Toñeco Catálogo",
   "description": "Catálogo digital de Variedades el Toñeco: precios al día en $ y Bs, al mayor y al detal. Pide por WhatsApp.",
   "lang": "es",
-  "start_url": "/",
+  "start_url": "/?app=catalogo",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
