@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Licencias · Control de Gastos</title>
+<style>
+:root{--bg:#f3f5fb;--card:#fff;--tx:#0f172a;--mu:#64748b;--bd:#e2e8f0;--pri:#2563eb;--ok:#16a34a;--warn:#f59e0b;--bad:#dc2626;--navy:#0b1038}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:900px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 10px}
+label{display:block;font-size:12px;font-weight:700;color:var(--mu);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--bd);border-radius:10px;font:inherit;font-size:15px;background:#fff;color:var(--tx)}
+textarea{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+button{border:none;border-radius:10px;padding:11px 14px;font:inherit;font-weight:800;font-size:14px;cursor:pointer;background:var(--pri);color:#fff}
+button.o{background:#fff;color:var(--tx);border:1px solid var(--bd)}button.g{background:#22c55e}button.s{padding:7px 10px;font-size:12.5px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kpi{background:var(--bg);border-radius:12px;padding:12px}.kpi .l{font-size:12px;color:var(--mu);font-weight:700}.kpi .v{font-size:26px;font-weight:900}
+.big{font-family:ui-monospace,Consolas,monospace;font-size:15px;font-weight:900;letter-spacing:1px;word-break:break-all;text-align:center;background:#eff6ff;color:#1e40af;border-radius:12px;padding:14px;margin:10px 0}
+.lic{border:1px solid var(--bd);border-left:6px solid var(--ok);border-radius:14px;padding:12px;margin-bottom:10px}
+.lic.venc{border-left-color:var(--bad)}.lic.pronto{border-left-color:var(--warn)}.lic.tri{border-left-color:#8b5cf6}
+.lic .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.m{font-size:13px;color:var(--mu);margin-top:3px}
+.bd{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:800}
+.b-ok{background:#dcfce7;color:#166534}.b-bad{background:#fee2e2;color:#991b1b}.b-warn{background:#fef3c7;color:#92400e}.b-tri{background:#ede9fe;color:#5b21b6}
+.hint{font-size:12.5px;color:var(--mu)}.aviso{background:#fef3c7;border:1px solid #fcd34d;color:#78350f;border-radius:12px;padding:12px;font-size:13.5px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;opacity:0;transition:.3s;z-index:50;max-width:90vw;text-align:center}#toast.on{opacity:1}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="card hide" id="sinLlave">
+    <h2>🔑 Activar el generador de licencias</h2>
+    <p class="hint">Las licencias de Control de Gastos van firmadas con una llave secreta que se guarda <b>solo en este teléfono</b>. Hazlo una sola vez.</p>
+    <div class="acts"><button id="crear">✨ Crear llave nueva</button><button class="o" id="verPegar">Ya tengo un código OWNER-</button></div>
+    <div id="pegar" class="hide"><label>Pega tu código OWNER-…</label><textarea id="owner" rows="4" autocomplete="off"></textarea><div class="acts"><button id="usar">Usar este código</button></div></div>
+  </div>
+
+  <div class="card hide" id="respaldo">
+    <h2>💾 Copia de seguridad de tu llave</h2>
+    <div class="aviso">Guarda este código en un lugar seguro (por ejemplo, envíatelo a ti mismo en un chat privado o guárdalo en tus notas). <b>No se lo pases a nadie</b>: con él se pueden crear licencias. Si cambias de teléfono, lo pegas aquí con “Ya tengo un código OWNER-”.</div>
+    <div class="big" id="ownerTxt"></div>
+    <div class="acts"><button id="copOwner">📋 Copiar</button><button class="o" id="okResp">Ya lo guardé</button></div>
+  </div>
+
+  <div id="app" class="hide">
+    <div class="card"><h2>📊 Resumen</h2><div class="kpis" id="kpis"></div></div>
+    <div class="card">
+      <h2>➕ Nueva licencia</h2>
+      <div class="row">
+        <div><label>Cliente</label><input id="nCli" placeholder="Nombre o negocio"></div>
+        <div><label>Teléfono (WhatsApp)</label><input id="nTel" inputmode="tel" placeholder="0414-1234567"></div>
+      </div>
+      <label>ID del equipo del cliente</label><input id="nDev" placeholder="Ej: FC2Q-4ESU" autocapitalize="characters" autocomplete="off">
+      <div class="hint">El cliente lo ve en la app, en ⭐ Plan (8 letras y números, ej: FC2Q-4ESU).</div>
+      <div class="row">
+        <div><label>Tipo</label><select id="nPlan"><option value="pro">⭐ Pro (pagada)</option><option value="tri">🎁 Prueba gratis</option></select></div>
+        <div><label>Duración</label><select id="nDur"><option value="365">1 año</option><option value="30">1 mes</option><option value="182">6 meses</option><option value="15">15 días</option><option value="7">7 días</option></select></div>
+        <div><label>Cobrado ($)</label><input id="nPre" inputmode="decimal" value="10"></div>
+      </div>
+      <div class="acts"><button id="gen">🔐 Generar licencia</button></div>
+      <div id="res" class="hide"><div class="big" id="resCod"></div><div class="hint" id="resInfo" style="text-align:center"></div>
+        <div class="acts"><button class="g" id="resWa">📲 Enviar por WhatsApp</button><button class="o" id="resCop">📋 Copiar</button></div></div>
+    </div>
+    <div class="card"><h2>📋 Licencias de Gastos</h2><input id="q" placeholder="🔎 Buscar cliente, teléfono o ID"><div id="lista" style="margin-top:10px"></div></div>
+    <div class="card"><h2>⚙️ Llave</h2><p class="hint">La llave está guardada en este teléfono. <span id="llaveNube"></span></p><div class="acts"><button class="o s" id="verResp">Ver copia de seguridad</button><button class="o s" id="borrarLlave">Quitar la llave de este teléfono</button></div></div>
+  </div>
+</main>
+<div id="toast"></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+(function(){
+// Formato que entiende la app Control de Gastos (Venezuela):
+// código = base32( día_vence[2 bytes] + firma ECDSA P-256 SHA-256 de "CGB2|<ID>|<plan>|<día>" )
+// día = días desde el 2026-01-01 (UTC). Planes que acepta: pro, adv, tri.
+var EPOCH=Date.UTC(2026,0,1),B32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567',KEY='panelgoa_gastos_llave',DUENO='goabusinessvzla@gmail.com';
+var $=function(i){return document.getElementById(i)},db=null,lics=[],q='',ultimo=null;
+function toast(t){$('toast').textContent=t;$('toast').className='on';clearTimeout(toast.t);toast.t=setTimeout(function(){$('toast').className=''},2600)}
+function esc(s){var d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML}
+function normId(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function b32enc(b){var bits=0,v=0,o='';for(var i=0;i<b.length;i++){v=(v<<8)|b[i];bits+=8;while(bits>=5){o+=B32[(v>>>(bits-5))&31];bits-=5}v&=(1<<bits)-1}if(bits>0)o+=B32[(v<<(5-bits))&31];return o}
+function grupos(s){return s.replace(/(.{5})(?=.)/g,'$1-')}
+function diaHoy(){var n=new Date();return Math.floor((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-EPOCH)/864e5)}
+function diaAFecha(d){return new Date(EPOCH+d*864e5)}
+function fecha(d){return d?d.toLocaleDateString('es-VE',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'}):'—'}
+function telWA(t){var d=String(t||'').replace(/\D/g,'');if(d.charAt(0)==='0')d='58'+d.slice(1);else if(d.length===10)d='58'+d;return d}
+function llave(){try{var k=JSON.parse(localStorage.getItem(KEY)||'null');return k&&k.d?k:null}catch(e){return null}}
+function ownerCode(k){return 'OWNER-'+btoa(JSON.stringify({x:k.x,y:k.y,d:k.d}))}
+
+async function firmar(dev,plan,dia){
+  var k=llave(),pk=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:k.x,y:k.y,d:k.d,ext:true},{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+  var sig=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},pk,new TextEncoder().encode('CGB2|'+normId(dev)+'|'+plan+'|'+dia)));
+  var b=new Uint8Array(66);b[0]=(dia>>8)&255;b[1]=dia&255;b.set(sig,2);return grupos(b32enc(b));
+}
+
+function mostrar(){
+  var k=llave();$('sinLlave').classList.toggle('hide',!!k);$('app').classList.toggle('hide',!k);
+  if(k){pintar();$('llaveNube').textContent=k.pub?'La app ya la reconoce.':'';}
+}
+$('verPegar').onclick=function(){$('pegar').classList.toggle('hide')};
+$('crear').onclick=async function(){
+  if(llave()&&!confirm('Ya hay una llave en este teléfono. ¿Crear otra?'))return;
+  var par=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  var j=await crypto.subtle.exportKey('jwk',par.privateKey),k={x:j.x,y:j.y,d:j.d,creada:Date.now()};
+  localStorage.setItem(KEY,JSON.stringify(k));
+  // la parte PÚBLICA (no secreta) se publica para poder actualizar la app con ella
+  if(db)db.collection('listas').doc('gastos_llave').set({x:k.x,y:k.y,t:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){toast('No se pudo publicar la llave pública. Avísale a Claude.')});
+  $('ownerTxt').textContent=ownerCode(k);$('respaldo').classList.remove('hide');mostrar();
+};
+$('usar').onclick=async function(){
+  try{var o=JSON.parse(atob($('owner').value.trim().replace(/^OWNER-/,'')));if(!o.x||!o.y||!o.d)throw 0;
+    await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:o.x,y:o.y,d:o.d},{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+    localStorage.setItem(KEY,JSON.stringify({x:o.x,y:o.y,d:o.d,creada:Date.now()}));$('owner').value='';toast('🔑 Llave lista');mostrar();
+  }catch(e){toast('Ese código no es válido')}
+};
+$('copOwner').onclick=function(){copiar($('ownerTxt').textContent)};
+$('okResp').onclick=function(){$('respaldo').classList.add('hide')};
+$('verResp').onclick=function(){$('ownerTxt').textContent=ownerCode(llave());$('respaldo').classList.remove('hide');scrollTo(0,0)};
+$('borrarLlave').onclick=function(){if(confirm('¿Quitar la llave de este teléfono? Solo podrás volver a generar licencias si tienes la copia de seguridad (OWNER-).')){localStorage.removeItem(KEY);mostrar()}};
+function copiar(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('📋 Copiado')}).catch(function(){prompt('Copia:',t)})}
+
+$('nPlan').onchange=function(){var t=this.value==='tri';$('nDur').value=t?'15':'365';$('nPre').value=t?'0':'10'};
+$('nDur').onchange=function(){if($('nPlan').value==='pro')$('nPre').value={'365':'10','182':'6','30':'1'}[this.value]||$('nPre').value};
+$('gen').onclick=async function(){
+  var dev=normId($('nDev').value),cli=$('nCli').value.trim(),plan=$('nPlan').value,dur=+$('nDur').value;
+  if(dev.length!==8){toast('El ID del equipo tiene 8 letras/números (ej: FC2Q-4ESU)');return}
+  if(!cli){toast('Escribe el nombre del cliente');return}
+  var dia=diaHoy()+dur,cod=await firmar(dev,plan,dia),vence=diaAFecha(dia);
+  ultimo={cli:cli,tel:$('nTel').value.trim(),cod:cod,vence:vence,plan:plan};
+  $('resCod').textContent=cod;$('resInfo').textContent=(plan==='tri'?'Prueba':'Pro')+' · vence '+fecha(vence)+' · equipo '+dev.slice(0,4)+'-'+dev.slice(4);$('res').classList.remove('hide');
+  if(db)db.collection('licencias').doc('CG-'+dev+'-'+dia+'-'+plan).set({app:'gastos',cliente:cli,tel:ultimo.tel,equipo:dev,plan:plan,dia:dia,vence:firebase.firestore.Timestamp.fromDate(vence),
+    codigo:cod,precio:+String($('nPre').value).replace(',','.')||0,activo:true,creada:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(e){toast('⚠️ La licencia sirve, pero no se guardó en la lista ('+(e.code||'error')+')')});
+};
+$('resCop').onclick=function(){copiar(ultimo.cod)};
+$('resWa').onclick=function(){var t='¡Hola '+ultimo.cli+'! 👋 Aquí está tu licencia de *Control de Gastos y Bancos* ('+(ultimo.plan==='tri'?'prueba':'Pro')+', vence el '+fecha(ultimo.vence)+'):\n\n'+ultimo.cod+'\n\nCópiala y pégala en la app, en ⭐ Plan. ¡Gracias por tu compra! 💙 GOA Business';
+  var n=telWA(ultimo.tel);window.open('https://wa.me/'+(n||'')+'?text='+encodeURIComponent(t),'_blank')};
+
+function estado(l){var d=l.dia-diaHoy();return d<0?'venc':d<=15?'pronto':'ok'}
+function pintar(){
+  var hoy=diaHoy(),act=lics.filter(function(l){return l.dia>=hoy}),pag=lics.filter(function(l){return l.plan!=='tri'}),
+      mes=new Date(),ing=pag.filter(function(l){var c=l.creada&&l.creada.toDate?l.creada.toDate():null;return c&&c.getMonth()===mes.getMonth()&&c.getFullYear()===mes.getFullYear()}).reduce(function(s,l){return s+(+l.precio||0)},0);
+  $('kpis').innerHTML='<div class="kpi"><div class="l">Activas</div><div class="v">'+act.length+'</div></div><div class="kpi"><div class="l">Pagadas (total)</div><div class="v">'+pag.length+'</div></div><div class="kpi"><div class="l">Pruebas</div><div class="v">'+(lics.length-pag.length)+'</div></div><div class="kpi"><div class="l">Por vencer (15 días)</div><div class="v">'+lics.filter(function(l){return estado(l)==='pronto'}).length+'</div></div><div class="kpi"><div class="l">Cobrado este mes</div><div class="v">$'+ing.toFixed(0)+'</div></div>';
+  var f=q?lics.filter(function(l){return (l.cliente+' '+l.tel+' '+l.equipo).toLowerCase().indexOf(q)>=0}):lics;
+  $('lista').innerHTML=f.length?f.map(function(l){var e=estado(l),v=diaAFecha(l.dia);
+    return '<div class="lic '+(l.plan==='tri'?'tri':e)+'"><div class="top"><b>'+esc(l.cliente)+'</b><span class="bd '+(l.plan==='tri'?'b-tri">Prueba':e==='venc'?'b-bad">Vencida':e==='pronto'?'b-warn">Por vencer':'b-ok">Activa')+'</span></div>'+
+      '<div class="m">📱 '+esc(l.tel||'—')+' · equipo '+esc(l.equipo.slice(0,4)+'-'+l.equipo.slice(4))+' · vence '+fecha(v)+(l.precio?' · $'+l.precio:'')+'</div>'+
+      '<div class="acts"><button class="o s" data-cop="'+esc(l.id)+'">📋 Código</button>'+(l.tel?'<button class="g s" data-wa="'+esc(l.id)+'">📲 Recordar renovación</button>':'')+'</div></div>'}).join(''):'<div class="hint">'+(db?'Todavía no hay licencias de Gastos.':'⏳ Cargando…')+'</div>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cop]'),function(b){b.onclick=function(){copiar(lics.filter(function(x){return x.id===b.dataset.cop})[0].codigo)}});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-wa]'),function(b){b.onclick=function(){var l=lics.filter(function(x){return x.id===b.dataset.wa})[0];
+    var t='¡Hola '+l.cliente+'! 👋 Tu licencia de *Control de Gastos y Bancos* vence el '+fecha(diaAFecha(l.dia))+'. Renuévala por solo $10 al año y sigue con todas las funciones. ¿Te la activo? 💙 GOA Business';
+    window.open('https://wa.me/'+telWA(l.tel)+'?text='+encodeURIComponent(t),'_blank')}});
+}
+$('q').oninput=function(){q=this.value.trim().toLowerCase();pintar()};
+
+mostrar();
+try{
+  var app=firebase.apps.length?firebase.app():firebase.initializeApp({apiKey:'AIzaSyDeWewWGToWWBaFbIhHq9zQCPjVAD37E5s',authDomain:'goa-business-a308f.firebaseapp.com',projectId:'goa-business-a308f',appId:'1:732285068345:web:ae1f23baed5d8cf7f819e8'});
+  app.auth().onAuthStateChanged(function(u){
+    if(!u||String(u.email||'').toLowerCase()!==DUENO){$('lista').innerHTML='<div class="hint">🔐 Entra al Panel GOA con tu correo para ver la lista.</div>';return}
+    db=app.firestore();try{db.settings({experimentalForceLongPolling:true})}catch(e){}
+    db.collection('licencias').where('app','==','gastos').onSnapshot(function(s){lics=s.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return (b.creada&&b.creada.toMillis?b.creada.toMillis():0)-(a.creada&&a.creada.toMillis?a.creada.toMillis():0)});if(llave())pintar()},
+      function(e){$('lista').innerHTML='<div class="hint">⚠️ No se pudo leer la lista ('+esc(e.code||e.message)+')</div>'});
+  });
+}catch(e){}
+})();
+</script>
+</body>
+</html>

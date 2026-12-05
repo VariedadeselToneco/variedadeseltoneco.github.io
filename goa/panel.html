@@ -137,7 +137,7 @@ function salir(){ auth.signOut(); }
 function escuchar(){
   if(unsub) return;
   unsub = db.collection('licencias').onSnapshot(qs=>{
-    lics = []; qs.forEach(d=>{ const x=d.data(); x.id=d.id; lics.push(x); });
+    lics = []; qs.forEach(d=>{ const x=d.data(); x.id=d.id; if(x.app!=='gastos') lics.push(x); });
     lics.sort((a,b)=>(aFecha(b.creada)||0)-(aFecha(a.creada)||0));
     pintar();
   }, e=>{ toast(e.code==='permission-denied' ? '⛔ Sin permiso: revisa que las reglas de Firebase tengan tu correo' : (e.message||e)); });
