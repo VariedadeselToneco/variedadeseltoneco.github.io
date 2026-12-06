@@ -528,14 +528,21 @@ async function cargarHist() {
     dibujar();
   } catch (e) { $("tarjetas").innerHTML = '<div class="vacio" style="color:red">Error al cargar: ' + esc(e.message) + "</div>"; }
 }
+/* Día del registro en formato AAAA-MM-DD, sin importar si se guardó como 6/12/2026 o 06/12/2026 */
+const diaISO = r => {
+  const p = String(r.fecha || "").split(/[\/.-]/).map(x => parseInt(x, 10));
+  if (p.length === 3 && p.every(n => n > 0)) return p[2] + "-" + String(p[1]).padStart(2, "0") + "-" + String(p[0]).padStart(2, "0");
+  if (r.creado && r.creado.toDate) { const d = r.creado.toDate(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  return "";
+};
 const fFecha = r => (r.creado && r.creado.toDate ? r.creado.toDate().toLocaleString("es-VE") : r.fecha || "");
 function dibujar() {
   const esCaja = histTipo === "caja";
   $("ht-caja").classList.toggle("active", esCaja);
   $("ht-cashea").classList.toggle("active", !esCaja);
-  const fecha = isoADmy($("hist-fecha").value);
-  const ci = esCaja ? hist.cierres.filter(r => (r.fecha || "") === fecha) : [];
-  const ca = esCaja ? [] : hist.cashea.filter(r => (r.fecha || "") === fecha);
+  const fecha = $("hist-fecha").value;
+  const ci = esCaja ? hist.cierres.filter(r => diaISO(r) === fecha) : [];
+  const ca = esCaja ? [] : hist.cashea.filter(r => diaISO(r) === fecha);
   $("s-bs").innerText = f2(ci.reduce((s, r) => s + (+r.totalBs || 0), 0)) + " Bs";
   $("s-usd").innerText = "$" + f2(ci.reduce((s, r) => s + (+r.totalUsd || 0), 0));
   $("s-cas").innerText = "$" + f2(ca.reduce((s, r) => s + (+r.neto || 0), 0));
