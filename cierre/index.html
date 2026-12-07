@@ -134,7 +134,7 @@ button:disabled{opacity:.6}
       <div class="form-group"><label>Biopago (Bs)</label><input type="text" id="biopago" class="calc" inputmode="decimal" value="0"></div>
     </div>
     <div class="row stack">
-      <div class="form-group"><label>Cashea ($) — neto −4%</label><input type="text" id="cashea" class="calc" inputmode="decimal" value="0" readonly><span class="tasa-status">Se toma solo de la pestaña Cashea</span></div>
+      <div class="form-group"><label>Cashea ($) — neto −4%</label><input type="text" id="cashea" class="calc" inputmode="decimal" value="0" readonly><span class="tasa-status" id="cashea-info">Se toma solo de la pestaña Cashea</span></div>
       <div class="form-group"><label>Zelle ($)</label><input type="text" id="zelle" class="calc" inputmode="decimal" value="0"></div>
     </div>
     <div class="totales">
@@ -256,7 +256,7 @@ button:disabled{opacity:.6}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, updateDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, updateDoc, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ====== PEGA AQUÍ LA CONFIGURACIÓN DE TU PROYECTO FIREBASE ====== */
 const firebaseConfig = {
@@ -345,7 +345,7 @@ function iniciarUI() {
   $("user-info").textContent = perfil.nombre + " (" + (perfil.rol === "admin" ? "administrador" : "cajero") + ")";
   show("btn-admin", perfil.rol === "admin");
   show("grp-fecha-cierre", true);
-  { const fc = $("fecha-cierre"); fc.value = hoyISO(); fc.max = hoyISO(); fc.onchange = () => { const a = !!fechaElegida(); fc.style.borderColor = a ? "#e67e22" : ""; $("fecha-cierre-info").innerHTML = a ? "⚠️ Se guardará como cierre del <b>" + fechaCierre() + "</b> (atrasado)." : "Déjala en hoy. Cámbiala solo para cargar un cierre atrasado."; }; }
+  { const fc = $("fecha-cierre"); fc.value = hoyISO(); fc.max = hoyISO(); fc.onchange = () => { cargarCasheaDia(); const a = !!fechaElegida(); fc.style.borderColor = a ? "#e67e22" : ""; $("fecha-cierre-info").innerHTML = a ? "⚠️ Se guardará como cierre del <b>" + fechaCierre() + "</b> (atrasado)." : "Déjala en hoy. Cámbiala solo para cargar un cierre atrasado."; }; }
   $("cajero").value = perfil.nombre;
   $("l-pass").value = "";
   pintarCajas(); renderCashea(); cargarSistema(); calcFalt(); calcular();
@@ -467,6 +467,23 @@ document.querySelectorAll(".falt-sist").forEach(el => el.addEventListener("input
 
 /* ---------- CASHEA ---------- */
 const keyC = () => "cashea_items_" + $("caja").value.replace(/\s/g, "");
+/* Cierre atrasado: el Cashea del Cierre General es el que guardó este usuario ese día */
+let casheaDia = null, casheaReq = 0;
+async function cargarCasheaDia() {
+  const info = $("cashea-info"), v = fechaElegida(), n = ++casheaReq;
+  casheaDia = null;
+  if (!v || !perfil) { info.textContent = "Se toma solo de la pestaña Cashea"; renderCashea(); return; }
+  info.textContent = "Buscando el Cashea guardado el " + fechaCierre() + "...";
+  try {
+    const s = await getDocs(query(collection(db, "cashea"), where("uid", "==", perfil.uid)));
+    if (n !== casheaReq) return;
+    let tot = 0, k = 0;
+    s.forEach(d => { const r = d.data(); if (diaISO(r) === v) { tot += +r.neto || 0; k++; } });
+    casheaDia = tot;
+    info.textContent = k ? "Cashea que guardaste el " + fechaCierre() + " (" + k + (k === 1 ? " cierre" : " cierres") + ")" : "No guardaste Cashea el " + fechaCierre() + ". Si hubo, guárdalo primero en la pestaña Cashea con esa fecha.";
+  } catch (e) { if (n !== casheaReq) return; info.textContent = "No se pudo buscar el Cashea de ese día: " + e.message; }
+  renderCashea();
+}
 const getL = () => JSON.parse(localStorage.getItem(keyC()) || "[]");
 const setL = a => localStorage.setItem(keyC(), JSON.stringify(a));
 
@@ -477,7 +494,7 @@ function renderCashea() {
     : '<div class="vacio">No hay ventas agregadas en esta caja hoy</div>';
   const comision = bruto * 0.04, netoUsd = bruto - comision, netoBs = netoUsd * tasa;
   $("c-bruto").innerText = f2(bruto); $("c-comision").innerText = f2(comision); $("c-neto-usd").innerText = f2(netoUsd); $("c-neto-bs").innerText = f2(netoBs);
-  $("cashea").value = f2(netoUsd);
+  $("cashea").value = f2(fechaElegida() && casheaDia !== null ? casheaDia : netoUsd);
   calcular(); calcFalt();
   return { lista, bruto, comision, netoUsd, tasa, netoBs };
 }
@@ -510,7 +527,7 @@ $("btn-guardar-cashea").onclick = async function () {
   this.disabled = true; this.innerText = "Guardando...";
   try {
     await addDoc(collection(db, "cashea"), { ...extraFecha(), fecha: fechaCierre(), caja, cajero: perfil.nombre, uid: perfil.uid, ventas: c.lista.length, bruto: c.bruto, comision: c.comision, neto: c.netoUsd, tasa: c.tasa, netoBs: c.netoBs, items: c.lista, creado: serverTimestamp() });
-    alert("✅ Cierre de Cashea guardado" + (fechaElegida() ? " con fecha " + fechaCierre() : "") + "."); setL([]); renderCashea();
+    alert("✅ Cierre de Cashea guardado" + (fechaElegida() ? " con fecha " + fechaCierre() : "") + "."); setL([]); if (fechaElegida()) cargarCasheaDia(); else renderCashea();
   } catch (e) { alert("❌ Error: " + e.message); }
   this.disabled = false; this.innerText = "☁️ Guardar Cierre";
 };
