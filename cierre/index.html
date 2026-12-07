@@ -116,7 +116,7 @@ button:disabled{opacity:.6}
     <div class="form-group"><label>Caja / PC</label><select id="caja"></select></div>
     <div class="form-group"><label>Cajero</label><input type="text" id="cajero" readonly></div>
   </div>
-  <div class="form-group hidden" id="grp-fecha-cierre"><label>📅 Fecha del cierre (solo administrador)</label><input type="date" id="fecha-cierre"><span id="fecha-cierre-info" class="tasa-status">Déjala en hoy. Cámbiala solo para cargar un cierre atrasado.</span></div>
+  <div class="form-group hidden" id="grp-fecha-cierre"><label>📅 Fecha del cierre</label><input type="date" id="fecha-cierre"><span id="fecha-cierre-info" class="tasa-status">Déjala en hoy. Cámbiala solo para cargar un cierre atrasado.</span></div>
   <div class="form-group"><label>Tasa del Día (Bs/$)</label><input type="text" id="tasa" inputmode="decimal" placeholder="Ej. 45.50"><span id="tasa-info" class="tasa-status"></span></div>
 
   <div class="tabs">
@@ -301,8 +301,8 @@ const show = (id, v) => $(id).classList.toggle("hidden", !v);
 const filaT = (l, v, b) => `<div class="t-row${b ? " t-bold" : ""}"><span>${l}</span><span>${v}</span></div>`;
 const hoy = () => new Date().toLocaleDateString("es-VE");
 const hoyISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-/* Fecha del cierre: hoy, o la que elija el administrador para un cierre atrasado */
-const fechaElegida = () => { const el = document.getElementById("fecha-cierre"); const v = (perfil && perfil.rol === "admin" && el && el.value) || ""; return v && v !== hoyISO() ? v : ""; };
+/* Fecha del cierre: hoy, o la que elija el usuario para un cierre atrasado */
+const fechaElegida = () => { const el = document.getElementById("fecha-cierre"); const v = (perfil && el && el.value) || ""; return v && v !== hoyISO() ? v : ""; };
 const fechaCierre = () => { const v = fechaElegida(); if (!v) return hoy(); const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("es-VE"); };
 const extraFecha = () => (fechaElegida() ? { atrasado: true } : {});
 const isoADmy = iso => { const p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : ""; };
@@ -344,7 +344,7 @@ function iniciarUI() {
   show("login", false); show("app", true); show("main-panel", true); show("admin-panel", false);
   $("user-info").textContent = perfil.nombre + " (" + (perfil.rol === "admin" ? "administrador" : "cajero") + ")";
   show("btn-admin", perfil.rol === "admin");
-  show("grp-fecha-cierre", perfil.rol === "admin");
+  show("grp-fecha-cierre", true);
   { const fc = $("fecha-cierre"); fc.value = hoyISO(); fc.max = hoyISO(); fc.onchange = () => { const a = !!fechaElegida(); fc.style.borderColor = a ? "#e67e22" : ""; $("fecha-cierre-info").innerHTML = a ? "⚠️ Se guardará como cierre del <b>" + fechaCierre() + "</b> (atrasado)." : "Déjala en hoy. Cámbiala solo para cargar un cierre atrasado."; }; }
   $("cajero").value = perfil.nombre;
   $("l-pass").value = "";
