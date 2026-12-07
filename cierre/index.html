@@ -116,6 +116,7 @@ button:disabled{opacity:.6}
     <div class="form-group"><label>Caja / PC</label><select id="caja"></select></div>
     <div class="form-group"><label>Cajero</label><input type="text" id="cajero" readonly></div>
   </div>
+  <div class="form-group hidden" id="grp-fecha-cierre"><label>📅 Fecha del cierre (solo administrador)</label><input type="date" id="fecha-cierre"><span id="fecha-cierre-info" class="tasa-status">Déjala en hoy. Cámbiala solo para cargar un cierre atrasado.</span></div>
   <div class="form-group"><label>Tasa del Día (Bs/$)</label><input type="text" id="tasa" inputmode="decimal" placeholder="Ej. 45.50"><span id="tasa-info" class="tasa-status"></span></div>
 
   <div class="tabs">
@@ -300,6 +301,10 @@ const show = (id, v) => $(id).classList.toggle("hidden", !v);
 const filaT = (l, v, b) => `<div class="t-row${b ? " t-bold" : ""}"><span>${l}</span><span>${v}</span></div>`;
 const hoy = () => new Date().toLocaleDateString("es-VE");
 const hoyISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+/* Fecha del cierre: hoy, o la que elija el administrador para un cierre atrasado */
+const fechaElegida = () => { const el = document.getElementById("fecha-cierre"); const v = (perfil && perfil.rol === "admin" && el && el.value) || ""; return v && v !== hoyISO() ? v : ""; };
+const fechaCierre = () => { const v = fechaElegida(); if (!v) return hoy(); const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("es-VE"); };
+const extraFecha = () => (fechaElegida() ? { atrasado: true } : {});
 const isoADmy = iso => { const p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : ""; };
 const toEmail = u => u.trim().toLowerCase().replace(/\s+/g, "") + DOMINIO;
 
@@ -339,6 +344,8 @@ function iniciarUI() {
   show("login", false); show("app", true); show("main-panel", true); show("admin-panel", false);
   $("user-info").textContent = perfil.nombre + " (" + (perfil.rol === "admin" ? "administrador" : "cajero") + ")";
   show("btn-admin", perfil.rol === "admin");
+  show("grp-fecha-cierre", perfil.rol === "admin");
+  { const fc = $("fecha-cierre"); fc.value = hoyISO(); fc.max = hoyISO(); fc.onchange = () => { const a = !!fechaElegida(); fc.style.borderColor = a ? "#e67e22" : ""; $("fecha-cierre-info").innerHTML = a ? "⚠️ Se guardará como cierre del <b>" + fechaCierre() + "</b> (atrasado)." : "Déjala en hoy. Cámbiala solo para cargar un cierre atrasado."; }; }
   $("cajero").value = perfil.nombre;
   $("l-pass").value = "";
   pintarCajas(); renderCashea(); cargarSistema(); calcFalt(); calcular();
@@ -389,7 +396,7 @@ $("btn-imprimir").onclick = () => {
       f.items.map(it => filaT("  · " + esc(it.tipo), "-" + (it.moneda === "US$" ? "$" : "") + f2(it.monto) + (it.moneda === "US$" ? "" : " Bs"))).join("")
     : "";
   $("p-titulo").innerText = "CIERRE DE CAJA DIARIO";
-  $("p-fecha").innerText = new Date().toLocaleString("es-VE");
+  $("p-fecha").innerText = fechaElegida() ? fechaCierre() + " (cierre atrasado)" : new Date().toLocaleString("es-VE");
   $("p-cuerpo").innerHTML = filaT("Caja:", esc($("caja").value)) + filaT("Cajero:", esc($("cajero").value)) + filaT("Tasa:", f2(d.tasa) + " Bs/$") + '<div class="t-line"></div>' +
     filaT("Punto:", f2(d.punto) + " Bs") + filaT("Efectivo:", f2(d.bs) + " Bs") + filaT("Transf.:", f2(d.transf) + " Bs") + filaT("Biopago:", f2(d.biopago) + " Bs") +
     filaT("Cashea:", "$" + f2(d.cashea)) + filaT("Zelle:", "$" + f2(d.zelle)) + falt + '<div class="t-line"></div>' +
@@ -403,8 +410,8 @@ $("btn-guardar").onclick = async function () {
   if (d.tasa <= 0) return alert("Ingrese una tasa válida.");
   this.disabled = true; this.innerText = "Guardando...";
   try {
-    await addDoc(collection(db, "cierres"), { fecha: hoy(), caja, cajero: perfil.nombre, uid: perfil.uid, tasa: d.tasa, punto: d.punto, bs: d.bs, transf: d.transf, biopago: d.biopago, cashea: d.cashea, zelle: d.zelle, totalBs: d.totalBs, totalUsd: d.totalUsd, faltantes: f.items, faltBs: f.faltBs, faltUsd: f.faltUsd, sobraBs: f.sobraBs, sobraUsd: f.sobraUsd, creado: serverTimestamp() });
-    alert("✅ Cierre general guardado.");
+    await addDoc(collection(db, "cierres"), { ...extraFecha(), fecha: fechaCierre(), caja, cajero: perfil.nombre, uid: perfil.uid, tasa: d.tasa, punto: d.punto, bs: d.bs, transf: d.transf, biopago: d.biopago, cashea: d.cashea, zelle: d.zelle, totalBs: d.totalBs, totalUsd: d.totalUsd, faltantes: f.items, faltBs: f.faltBs, faltUsd: f.faltUsd, sobraBs: f.sobraBs, sobraUsd: f.sobraUsd, creado: serverTimestamp() });
+    alert("✅ Cierre general guardado" + (fechaElegida() ? " con fecha " + fechaCierre() : "") + ".");
     document.querySelectorAll(".calc").forEach(el => { if (el.id !== "cashea") el.value = "0"; });
     document.querySelectorAll(".falt-sist").forEach(el => (el.value = ""));
     guardarSistema(); renderCashea(); calcFalt(); calcular();
@@ -489,7 +496,7 @@ $("cashea-tlf").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); 
 
 $("btn-imprimir-cashea").onclick = () => {
   const c = renderCashea(); if (!c.lista.length) return alert("No hay montos de Cashea para imprimir.");
-  $("p-titulo").innerText = "CIERRE DE CASHEA"; $("p-fecha").innerText = hoy();
+  $("p-titulo").innerText = "CIERRE DE CASHEA"; $("p-fecha").innerText = fechaCierre() + (fechaElegida() ? " (cierre atrasado)" : "");
   let h = filaT("Caja:", esc($("caja").value)) + filaT("Tasa:", f2(c.tasa) + " Bs/$") + '<div class="t-line"></div>';
   c.lista.forEach((it, i) => (h += filaT(i + 1 + ". " + it.hora + (it.tlf ? " · " + it.tlf : ""), "$" + f2(it.monto))));
   h += '<div class="t-line"></div>' + filaT("Bruto ($):", "$" + f2(c.bruto)) + filaT("Comision (-4%):", "-$" + f2(c.comision)) + filaT("NETO ($):", "$" + f2(c.netoUsd), true) + filaT("NETO (Bs):", f2(c.netoBs) + " Bs", true);
@@ -502,8 +509,8 @@ $("btn-guardar-cashea").onclick = async function () {
   if (c.tasa <= 0) return alert("Ingrese la tasa del día.");
   this.disabled = true; this.innerText = "Guardando...";
   try {
-    await addDoc(collection(db, "cashea"), { fecha: hoy(), caja, cajero: perfil.nombre, uid: perfil.uid, ventas: c.lista.length, bruto: c.bruto, comision: c.comision, neto: c.netoUsd, tasa: c.tasa, netoBs: c.netoBs, items: c.lista, creado: serverTimestamp() });
-    alert("✅ Cierre de Cashea guardado."); setL([]); renderCashea();
+    await addDoc(collection(db, "cashea"), { ...extraFecha(), fecha: fechaCierre(), caja, cajero: perfil.nombre, uid: perfil.uid, ventas: c.lista.length, bruto: c.bruto, comision: c.comision, neto: c.netoUsd, tasa: c.tasa, netoBs: c.netoBs, items: c.lista, creado: serverTimestamp() });
+    alert("✅ Cierre de Cashea guardado" + (fechaElegida() ? " con fecha " + fechaCierre() : "") + "."); setL([]); renderCashea();
   } catch (e) { alert("❌ Error: " + e.message); }
   this.disabled = false; this.innerText = "☁️ Guardar Cierre";
 };
@@ -535,7 +542,7 @@ const diaISO = r => {
   if (r.creado && r.creado.toDate) { const d = r.creado.toDate(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   return "";
 };
-const fFecha = r => (r.creado && r.creado.toDate ? r.creado.toDate().toLocaleString("es-VE") : r.fecha || "");
+const fFecha = r => (r.atrasado ? esc(r.fecha) + ' <b style="color:#e67e22">(atrasado' + (r.creado && r.creado.toDate ? ", cargado " + r.creado.toDate().toLocaleDateString("es-VE") : "") + ")</b>" : r.creado && r.creado.toDate ? r.creado.toDate().toLocaleString("es-VE") : r.fecha || "");
 function dibujar() {
   const esCaja = histTipo === "caja";
   $("ht-caja").classList.toggle("active", esCaja);
