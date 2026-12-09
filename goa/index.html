@@ -4991,7 +4991,7 @@ window.habPendEditar=function(id){
   L.map(function(x,i){return'<label style="margin-top:10px;display:block">PVP $ — '+esc(x.nombre)+'</label>'+
    '<input type="number" step="any" inputmode="decimal" class="hpEdPr" data-v="'+esc(x.v)+'" value="'+(x.precio||'')+'" onfocus="this.select()">'+
    '<div class="hp-edbs" style="font-size:13px;color:var(--muted);font-weight:700;min-height:16px"></div>'}).join('')+
-  '<div style="font-size:12px;color:var(--muted);margin-top:8px">Se guarda en el producto (inventario) y se actualiza en todos los equipos.</div>'+
+  '<div style="font-size:12px;color:var(--muted);margin-top:8px">Al cambiar el costo, el PVP se recalcula solo con la misma utilidad. Igual puedes cambiar el PVP a mano. Se guarda en el producto y en todos los equipos.</div>'+
   '<div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn-primary" style="flex:1" id="hpEdOk">💾 Guardar</button><button type="button" class="btn-outline" data-c="1">Cancelar</button></div>'+
   '</div></div>';
  document.body.appendChild(ov);
@@ -5001,7 +5001,10 @@ window.habPendEditar=function(id){
  var ci=document.getElementById('hpEdCosto');
  var bsUpd=function(i){var v=num(i);var b=bsTxt(v);var c=num(ci)*fac(i.getAttribute('data-v'));var u=(c>0&&v>0)?' · Utilidad '+(Math.round((v-c)/c*1000)/10).toLocaleString('es-VE')+'%':'';i.nextElementSibling.textContent=(b?'= '+b:'')+u};
  var todos=function(){var b=bsTxt(num(ci));document.getElementById('hpEdCostoBs').textContent=b?'= '+b:'';ov.querySelectorAll('.hpEdPr').forEach(bsUpd)};
- ci.oninput=todos;ov.querySelectorAll('.hpEdPr').forEach(function(i){i.oninput=function(){bsUpd(i)}});todos();
+ var dec=function(){try{return __decP()}catch(e){return 2}};
+ var utilDe=function(i){var c=num(ci)*fac(i.getAttribute('data-v')),v=num(i);i._u=(c>0&&v>0)?(v-c)/c:null};
+ ov.querySelectorAll('.hpEdPr').forEach(function(i){utilDe(i);i.oninput=function(){utilDe(i);bsUpd(i)}});
+ ci.oninput=function(){var c=num(ci);if(c>0)ov.querySelectorAll('.hpEdPr').forEach(function(i){if(i._u==null)return;var n=c*fac(i.getAttribute('data-v'))*(1+i._u);i.value=+n.toFixed(dec())});todos()};todos();
  ov.querySelectorAll('[data-c]').forEach(function(b){b.onclick=cerrar});
  ov.onclick=function(e){if(e.target===ov)cerrar()};
  var guardar=function(){
