@@ -116,7 +116,7 @@ button:disabled{opacity:.6}
     <div class="form-group"><label>Caja / PC</label><select id="caja"></select></div>
     <div class="form-group"><label>Cajero</label><input type="text" id="cajero" readonly></div>
   </div>
-  <div class="form-group hidden" id="grp-fecha-cierre"><label>📅 Fecha del cierre</label><input type="date" id="fecha-cierre"><span id="fecha-cierre-info" class="tasa-status">Déjala en hoy. Cámbiala solo para cargar un cierre atrasado.</span></div>
+  <div class="form-group hidden" id="grp-fecha-cierre"><label>📅 Fecha del cierre</label><div class="add-row" style="margin:0"><input type="date" id="fecha-cierre" style="flex:1"><button type="button" class="btn-add" id="btn-fecha-hoy">Hoy</button></div><span id="fecha-cierre-info" class="tasa-status">Sale sola con la fecha de hoy. Si se te olvidó un cierre, busca esa fecha y llénalo.</span></div>
   <div class="form-group"><label>Tasa del Día (Bs/$)</label><input type="text" id="tasa" inputmode="decimal" placeholder="Ej. 45.50"><span id="tasa-info" class="tasa-status"></span></div>
 
   <div class="tabs">
@@ -200,6 +200,8 @@ button:disabled{opacity:.6}
       <input type="date" id="hist-fecha" style="flex:1">
       <button type="button" class="btn-add" id="btn-hist-play">▶ Ver</button>
     </div>
+    <label>Cajero</label>
+    <select id="hist-cajero" style="max-width:100%;margin-bottom:8px"><option value="">Todos los cajeros</option></select>
     <div class="resumen">
       <div>Cierres Bs<strong id="s-bs">0.00 Bs</strong></div>
       <div>Cierres $<strong id="s-usd">$0.00</strong></div>
@@ -305,6 +307,32 @@ const hoyISO = () => { const d = new Date(); return d.getFullYear() + "-" + Stri
 const fechaElegida = () => { const el = document.getElementById("fecha-cierre"); const v = (perfil && el && el.value) || ""; return v && v !== hoyISO() ? v : ""; };
 const fechaCierre = () => { const v = fechaElegida(); if (!v) return hoy(); const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("es-VE"); };
 const extraFecha = () => (fechaElegida() ? { atrasado: true } : {});
+/* La fecha sale sola en hoy; el aviso se actualiza mientras se escribe o se elige en el calendario */
+let fechaTocada = false, fechaPrev = "";
+function pintarFecha() {
+  const fc = $("fecha-cierre"), info = $("fecha-cierre-info"), v = fc.value, h = hoyISO();
+  fc.max = h;
+  if (!v) { fc.style.borderColor = "#c0392b"; info.innerHTML = "❌ Escribe la fecha completa del cierre (día/mes/año)."; }
+  else if (v > h) { fc.style.borderColor = "#c0392b"; info.innerHTML = "❌ No puedes elegir una fecha futura. Toca <b>Hoy</b>."; }
+  else if (v === h) { fc.style.borderColor = ""; info.innerHTML = "✅ Cierre de <b>hoy " + isoADmy(h) + "</b>. Si se te olvidó un cierre, busca esa fecha y llénalo."; }
+  else { fc.style.borderColor = "#e67e22"; info.innerHTML = "⚠️ Vas a cargar el cierre del <b>" + isoADmy(v) + "</b> (día anterior)."; }
+  if (v !== fechaPrev) { fechaPrev = v; cargarCasheaDia(); }
+}
+function ponerHoy() { const fc = $("fecha-cierre"); fc.value = hoyISO(); fechaTocada = false; pintarFecha(); }
+/* Si la app quedó abierta de un día para otro y nadie tocó la fecha, pasa sola al día nuevo */
+function revisarDia() { if (perfil && !fechaTocada && $("fecha-cierre").value !== hoyISO()) ponerHoy(); else if (perfil) pintarFecha(); }
+/* Antes de guardar: fecha válida y, si es de otro día, que lo confirme */
+function fechaOk() {
+  revisarDia();
+  const v = $("fecha-cierre").value, h = hoyISO();
+  if (!v) { alert("Escribe la fecha completa del cierre."); return false; }
+  if (v > h) { alert("No puedes guardar un cierre con fecha futura."); return false; }
+  return v === h || confirm("¿Guardar este cierre con fecha " + isoADmy(v) + "?");
+}
+["input", "change", "blur", "keyup"].forEach(ev => $("fecha-cierre").addEventListener(ev, () => { fechaTocada = $("fecha-cierre").value !== hoyISO(); pintarFecha(); }));
+$("btn-fecha-hoy").onclick = ponerHoy;
+document.addEventListener("visibilitychange", () => { if (!document.hidden) revisarDia(); });
+window.addEventListener("focus", revisarDia);
 const isoADmy = iso => { const p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : ""; };
 const toEmail = u => u.trim().toLowerCase().replace(/\s+/g, "") + DOMINIO;
 
@@ -345,7 +373,7 @@ function iniciarUI() {
   $("user-info").textContent = perfil.nombre + " (" + (perfil.rol === "admin" ? "administrador" : "cajero") + ")";
   show("btn-admin", perfil.rol === "admin");
   show("grp-fecha-cierre", true);
-  { const fc = $("fecha-cierre"); fc.value = hoyISO(); fc.max = hoyISO(); fc.onchange = () => { cargarCasheaDia(); const a = !!fechaElegida(); fc.style.borderColor = a ? "#e67e22" : ""; $("fecha-cierre-info").innerHTML = a ? "⚠️ Se guardará como cierre del <b>" + fechaCierre() + "</b> (atrasado)." : "Déjala en hoy. Cámbiala solo para cargar un cierre atrasado."; }; }
+  fechaTocada = false; ponerHoy();
   $("cajero").value = perfil.nombre;
   $("l-pass").value = "";
   pintarCajas(); renderCashea(); cargarSistema(); calcFalt(); calcular();
@@ -405,6 +433,7 @@ $("btn-imprimir").onclick = () => {
 };
 
 $("btn-guardar").onclick = async function () {
+  if (!fechaOk()) return;
   const d = calcular(), caja = $("caja").value, f = calcFalt();
   if (!caja) return alert("No hay una caja seleccionada.");
   if (d.tasa <= 0) return alert("Ingrese una tasa válida.");
@@ -520,6 +549,7 @@ $("btn-imprimir-cashea").onclick = () => {
   $("p-cuerpo").innerHTML = h; window.print();
 };
 $("btn-guardar-cashea").onclick = async function () {
+  if (!fechaOk()) return;
   const c = renderCashea(), caja = $("caja").value;
   if (!caja) return alert("No hay una caja seleccionada.");
   if (!c.lista.length) return alert("Agregue al menos una venta de Cashea.");
@@ -549,6 +579,7 @@ async function cargarHist() {
     const [a, b] = await Promise.all([getDocs(query(collection(db, "cierres"), orderBy("creado", "desc"))), getDocs(query(collection(db, "cashea"), orderBy("creado", "desc")))]);
     hist.cierres = a.docs.map(d => ({ id: d.id, ...d.data() })); hist.cashea = b.docs.map(d => ({ id: d.id, ...d.data() }));
     if (!$("hist-fecha").value) $("hist-fecha").value = hoyISO();
+    pintarCajerosHist();
     dibujar();
   } catch (e) { $("tarjetas").innerHTML = '<div class="vacio" style="color:red">Error al cargar: ' + esc(e.message) + "</div>"; }
 }
@@ -560,13 +591,19 @@ const diaISO = r => {
   return "";
 };
 const fFecha = r => (r.atrasado ? esc(r.fecha) + ' <b style="color:#e67e22">(atrasado' + (r.creado && r.creado.toDate ? ", cargado " + r.creado.toDate().toLocaleDateString("es-VE") : "") + ")</b>" : r.creado && r.creado.toDate ? r.creado.toDate().toLocaleString("es-VE") : r.fecha || "");
+function pintarCajerosHist() {
+  const sel = $("hist-cajero"), act = sel.value;
+  const nombres = [...new Set([...hist.cierres, ...hist.cashea].map(r => String(r.cajero || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  sel.innerHTML = '<option value="">Todos los cajeros</option>' + nombres.map(n => `<option${n === act ? " selected" : ""}>${esc(n)}</option>`).join("");
+}
 function dibujar() {
   const esCaja = histTipo === "caja";
   $("ht-caja").classList.toggle("active", esCaja);
   $("ht-cashea").classList.toggle("active", !esCaja);
   const fecha = $("hist-fecha").value;
-  const ci = esCaja ? hist.cierres.filter(r => diaISO(r) === fecha) : [];
-  const ca = esCaja ? [] : hist.cashea.filter(r => diaISO(r) === fecha);
+  const cajero = $("hist-cajero").value, deCajero = r => !cajero || String(r.cajero || "").trim() === cajero;
+  const ci = esCaja ? hist.cierres.filter(r => diaISO(r) === fecha && deCajero(r)) : [];
+  const ca = esCaja ? [] : hist.cashea.filter(r => diaISO(r) === fecha && deCajero(r));
   $("s-bs").innerText = f2(ci.reduce((s, r) => s + (+r.totalBs || 0), 0)) + " Bs";
   $("s-usd").innerText = "$" + f2(ci.reduce((s, r) => s + (+r.totalUsd || 0), 0));
   $("s-cas").innerText = "$" + f2(ca.reduce((s, r) => s + (+r.neto || 0), 0));
@@ -593,12 +630,14 @@ function dibujar() {
     <div class="card-grid"><div><span>Bruto:</span><b>$${f2(r.bruto)}</b></div><div><span>Comisión 4%:</span><b style="color:#c0392b">-$${f2(r.comision)}</b></div><div><span>Tasa:</span><b>${f2(r.tasa)} Bs</b></div><div><span>Neto Bs:</span><b>${f2(r.netoBs)} Bs</b></div></div>
     ${detalleCas(r)}
     <div class="card-bottom"><div class="card-tot">Neto: $${f2(r.neto)}</div><button type="button" class="btn-red" data-del="cashea" data-id="${r.id}">🗑️ Eliminar</button></div></div>`).join("");
-  $("tarjetas").innerHTML = h1 + h2 || '<div class="vacio">No hay registros de ese día en esta pestaña.</div>';
+  $("tarjetas").innerHTML = h1 + h2 || '<div class="vacio">No hay cierres de ese día' + (cajero ? " para " + esc(cajero) : "") + ' en esta pestaña.</div>';
 }
 $("ht-caja").onclick = () => { histTipo = "caja"; dibujar(); };
 $("ht-cashea").onclick = () => { histTipo = "cashea"; dibujar(); };
 $("btn-hist-play").onclick = () => { if (!$("hist-fecha").value) $("hist-fecha").value = hoyISO(); dibujar(); };
 $("hist-fecha").onchange = () => dibujar();
+$("hist-fecha").oninput = () => dibujar();
+$("hist-cajero").onchange = () => dibujar();
 $("tarjetas").onclick = async e => {
   const b = e.target.closest("[data-del]"); if (!b || !confirm("¿Seguro que deseas eliminar este registro permanentemente?")) return;
   try { await deleteDoc(doc(db, b.dataset.del, b.dataset.id)); } catch (er) { alert("Error: " + er.message); }
