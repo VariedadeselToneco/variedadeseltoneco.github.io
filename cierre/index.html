@@ -56,6 +56,11 @@ button:disabled{opacity:.6}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
 .card{border:1px solid #d5dbdb;border-radius:10px;padding:14px;background:#fff;border-left:5px solid var(--primary)}
 .card.cas{border-left-color:var(--accent)}
+.card.ape{border-left-color:var(--success);background:#f4fbf6}
+.apertura{border:2px solid var(--success);background:#f4fbf6;border-radius:10px;padding:12px 14px;margin:6px 0 14px}
+.apertura.pend{border-color:var(--accent);background:#fef9e7}
+.apertura h3{margin:0 0 8px;font-size:16px;color:var(--primary)}
+.apertura .ok{font-size:14px;font-weight:600;color:#1c2833;line-height:1.5}
 .card-top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee;padding-bottom:8px;margin-bottom:8px;font-size:12px;flex-wrap:wrap;gap:4px}
 .badge{background:var(--bg);color:var(--primary);padding:3px 8px;border-radius:6px;font-weight:bold;font-size:13px}
 .card.cas .badge{background:#fef9e7;color:#b7791f}
@@ -119,6 +124,18 @@ button:disabled{opacity:.6}
   <div class="form-group hidden" id="grp-fecha-cierre"><label>📅 Fecha del cierre</label><div class="add-row" style="margin:0"><input type="date" id="fecha-cierre" style="flex:1"><button type="button" class="btn-add" id="btn-fecha-hoy">Hoy</button></div><span id="fecha-cierre-info" class="tasa-status">Sale sola con la fecha de hoy. Si se te olvidó un cierre, busca esa fecha y llénalo.</span></div>
   <div class="form-group"><label>Tasa del Día (Bs/$)</label><input type="text" id="tasa" inputmode="decimal" placeholder="Ej. 45.50"><span id="tasa-info" class="tasa-status"></span></div>
 
+  <div id="apertura" class="apertura pend hidden">
+    <div id="ape-form">
+      <h3>🔓 Apertura de caja</h3>
+      <div class="row stack">
+        <div class="form-group"><label>Fondo de apertura (Bs)</label><input type="text" id="ape-bs" inputmode="decimal" placeholder="0"></div>
+        <div class="form-group"><label>Fondo de apertura ($)</label><input type="text" id="ape-usd" inputmode="decimal" placeholder="0"></div>
+      </div>
+      <button type="button" class="action-btn btn-print" id="btn-abrir" style="width:100%">🔓 Abrir caja</button>
+      <span class="tasa-status" style="margin-top:6px">Al empezar el día, cuenta el sencillo con el que abres la caja y anótalo aquí. Queda guardado con la hora y tu nombre.</span>
+    </div>
+    <div id="ape-ok" class="ok hidden"></div>
+  </div>
   <div class="tabs">
     <button type="button" class="tab-btn active" id="tab-general">Cierre General</button>
     <button type="button" class="tab-btn" id="tab-cashea">Cashea (-4%)</button>
@@ -126,10 +143,10 @@ button:disabled{opacity:.6}
 
   <div id="vista-general">
     <div class="row stack">
-      <div class="form-group"><label>💰 Fondo de caja (Bs)</label><input type="text" id="fondo-bs" class="fondo" inputmode="decimal" value="0"></div>
-      <div class="form-group"><label>💰 Fondo de caja ($)</label><input type="text" id="fondo-usd" class="fondo" inputmode="decimal" value="0"></div>
+      <div class="form-group"><label>💰 Fondo de apertura (Bs)</label><input type="text" id="fondo-bs" inputmode="decimal" value="0" readonly></div>
+      <div class="form-group"><label>💰 Fondo de apertura ($)</label><input type="text" id="fondo-usd" inputmode="decimal" value="0" readonly></div>
     </div>
-    <p class="tasa-status" style="margin:-4px 0 10px">El fondo es el sencillo con el que abre la caja. Cuenta <b>todo</b> el efectivo de la gaveta (con el fondo incluido): la app resta el fondo sola.</p>
+    <p class="tasa-status" style="margin:-4px 0 10px">Sale solo de la apertura de caja. Cuenta <b>todo</b> el efectivo de la gaveta (con el fondo incluido): la app resta el fondo sola.</p>
     <div class="row stack">
       <div class="form-group"><label>Punto de Venta (Bs)</label><input type="text" id="punto" class="calc" inputmode="decimal" value="0"></div>
       <div class="form-group"><label>Efectivo contado (Bs)</label><input type="text" id="bs" class="calc" inputmode="decimal" value="0"><span class="tasa-status" id="ef-bs-info"></span></div>
@@ -326,7 +343,7 @@ function pintarFecha() {
   else if (v > h) { fc.style.borderColor = "#c0392b"; info.innerHTML = "❌ No puedes elegir una fecha futura. Toca <b>Hoy</b>."; }
   else if (v === h) { fc.style.borderColor = ""; info.innerHTML = "✅ Cierre de <b>hoy " + isoADmy(h) + "</b>. Si se te olvidó un cierre, busca esa fecha y llénalo."; }
   else { fc.style.borderColor = "#e67e22"; info.innerHTML = "⚠️ Vas a cargar el cierre del <b>" + isoADmy(v) + "</b> (día anterior)."; }
-  if (v !== fechaPrev) { fechaPrev = v; cargarCasheaDia(); }
+  if (v !== fechaPrev) { fechaPrev = v; cargarCasheaDia(); if (perfil && v && v <= h) cargarApertura(); }
 }
 function ponerHoy() { const fc = $("fecha-cierre"); fc.value = hoyISO(); fechaTocada = false; pintarFecha(); }
 /* Si la app quedó abierta de un día para otro y nadie tocó la fecha, pasa sola al día nuevo */
@@ -346,7 +363,7 @@ window.addEventListener("focus", revisarDia);
 const isoADmy = iso => { const p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : ""; };
 const toEmail = u => u.trim().toLowerCase().replace(/\s+/g, "") + DOMINIO;
 
-let perfil = null, cajas = [], hist = { cierres: [], cashea: [] }, histTipo = "caja";
+let perfil = null, cajas = [], hist = { cierres: [], cashea: [], aperturas: [] }, histTipo = "caja";
 let usuariosCache = [], claveUser = null;
 
 if (firebaseConfig.apiKey.startsWith("PEGAR")) { show("login", true); $("login-msg").textContent = "Falta pegar la configuración de Firebase en index.html"; }
@@ -386,7 +403,7 @@ function iniciarUI() {
   fechaTocada = false; ponerHoy();
   $("cajero").value = perfil.nombre;
   $("l-pass").value = "";
-  pintarCajas(); cargarFondo(); renderCashea(); cargarSistema(); calcFalt(); calcular();
+  pintarCajas(); cargarApertura(); renderCashea(); cargarSistema(); calcFalt(); calcular();
 }
 
 /* ---------- CAJAS ---------- */
@@ -400,7 +417,7 @@ function pintarCajas() {
   if (perfil.rol !== "admin" && perfil.caja) { sel.value = perfil.caja; sel.disabled = true; }
   else sel.disabled = false;
 }
-$("caja").onchange = () => { cargarFondo(); renderCashea(); cargarSistema(); calcFalt(); };
+$("caja").onchange = () => { cargarApertura(); renderCashea(); cargarSistema(); calcFalt(); };
 
 /* ---------- TASA ---------- */
 (async function () {
@@ -432,10 +449,54 @@ function calcular() {
   return { tasa, punto, bs, transf, biopago, cashea, zelle, efUsd, fondoBs, fondoUsd, bsContado, efUsdContado, totalBs, totalUsd };
 }
 document.querySelectorAll(".calc").forEach(el => { el.addEventListener("input", calcular); el.addEventListener("focus", () => el.select()); });
-/* El fondo de caja se recuerda por caja (casi siempre es el mismo todos los días) */
-const keyF = () => "fondo_" + ($("caja").value || "").replace(/\s/g, "");
-function cargarFondo() { const o = JSON.parse(localStorage.getItem(keyF()) || "{}"); $("fondo-bs").value = o.bs || "0"; $("fondo-usd").value = o.usd || "0"; }
-document.querySelectorAll(".fondo").forEach(el => { el.addEventListener("input", () => { localStorage.setItem(keyF(), JSON.stringify({ bs: $("fondo-bs").value, usd: $("fondo-usd").value })); calcular(); calcFalt(); }); el.addEventListener("focus", () => el.select()); });
+/* ---------- APERTURA DE CAJA ----------
+   Se guarda en la colección "cierres" con tipo "apertura" (una por caja y día).
+   También se guarda una copia en este equipo por si no hay internet. */
+let apertura = null, apeReq = 0;
+const diaSel = () => $("fecha-cierre").value || hoyISO();
+const keyA = () => "apertura_" + ($("caja").value || "").replace(/\s/g, "") + "_" + diaSel();
+function pintarApertura() {
+  const box = $("apertura");
+  show("apertura", !!perfil);
+  box.classList.toggle("pend", !apertura);
+  show("ape-form", !apertura); show("ape-ok", !!apertura);
+  if (apertura) {
+    const hora = apertura.hora ? " a las " + esc(apertura.hora) : "";
+    $("ape-ok").innerHTML = "✅ <b>Caja abierta</b>" + hora + " por " + esc(apertura.cajero || "") + (apertura.atrasado ? " (cargada después)" : "") + "<br>Fondo de apertura: <b>" + f2(apertura.fondoBs) + " Bs</b> | <b>$" + f2(apertura.fondoUsd) + "</b>";
+  } else { $("ape-bs").value = ""; $("ape-usd").value = ""; }
+  $("fondo-bs").value = f2(apertura ? apertura.fondoBs : 0); $("fondo-usd").value = f2(apertura ? apertura.fondoUsd : 0);
+  calcular(); calcFalt();
+}
+async function cargarApertura() {
+  if (!perfil) return;
+  const n = ++apeReq, caja = $("caja").value, dia = diaSel(), k = keyA();
+  apertura = JSON.parse(localStorage.getItem(k) || "null");
+  pintarApertura();
+  try {
+    const s = await getDocs(query(collection(db, "cierres"), where("uid", "==", perfil.uid)));
+    if (n !== apeReq) return;
+    let a = null;
+    s.forEach(d => { const r = d.data(); if (r.tipo === "apertura" && r.caja === caja && diaISO(r) === dia) a = { id: d.id, ...r }; });
+    if (a) { delete a.creado; apertura = a; localStorage.setItem(k, JSON.stringify(a)); pintarApertura(); }
+  } catch (e) { /* sin internet: queda la copia de este equipo */ }
+}
+$("btn-abrir").onclick = async function () {
+  if (!fechaOk()) return;
+  const caja = $("caja").value;
+  if (!caja) return alert("No hay una caja seleccionada.");
+  const fb = parseFloat(($("ape-bs").value || "0").replace(",", ".")) || 0, fu = parseFloat(($("ape-usd").value || "0").replace(",", ".")) || 0;
+  if (fb < 0 || fu < 0) return alert("El fondo no puede ser negativo.");
+  if (!confirm("¿Abrir " + caja + " con " + f2(fb) + " Bs y $" + f2(fu) + "?\nDespués no se puede cambiar.")) return;
+  this.disabled = true; this.innerText = "Guardando...";
+  const a = { ...extraFecha(), tipo: "apertura", fecha: fechaCierre(), caja, cajero: perfil.nombre, uid: perfil.uid, fondoBs: fb, fondoUsd: fu, hora: new Date().toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }) };
+  try {
+    const ref = await addDoc(collection(db, "cierres"), { ...a, creado: serverTimestamp() });
+    apertura = { id: ref.id, ...a }; localStorage.setItem(keyA(), JSON.stringify(apertura)); pintarApertura();
+    alert("✅ Caja abierta con " + f2(fb) + " Bs y $" + f2(fu) + ".");
+  } catch (e) { alert("❌ No se pudo guardar la apertura: " + e.message); }
+  this.disabled = false; this.innerText = "🔓 Abrir caja";
+};
+["ape-bs", "ape-usd"].forEach(id => $(id).addEventListener("focus", () => $(id).select()));
 
 $("btn-imprimir").onclick = () => {
   const d = calcular(), f = calcFalt();
@@ -446,7 +507,7 @@ $("btn-imprimir").onclick = () => {
   $("p-titulo").innerText = "CIERRE DE CAJA DIARIO";
   $("p-fecha").innerText = fechaElegida() ? fechaCierre() + " (cierre atrasado)" : new Date().toLocaleString("es-VE");
   $("p-cuerpo").innerHTML = filaT("Caja:", esc($("caja").value)) + filaT("Cajero:", esc($("cajero").value)) + filaT("Tasa:", f2(d.tasa) + " Bs/$") + '<div class="t-line"></div>' +
-    ((d.fondoBs || d.fondoUsd) ? filaT("Fondo de caja:", f2(d.fondoBs) + " Bs | $" + f2(d.fondoUsd)) + filaT("Efectivo contado:", f2(d.bsContado) + " Bs | $" + f2(d.efUsdContado)) + '<div class="t-line"></div>' : "") +
+    ((d.fondoBs || d.fondoUsd) ? filaT("Fondo apertura:", f2(d.fondoBs) + " Bs | $" + f2(d.fondoUsd)) + filaT("Efectivo contado:", f2(d.bsContado) + " Bs | $" + f2(d.efUsdContado)) + '<div class="t-line"></div>' : "") +
     filaT("Punto:", f2(d.punto) + " Bs") + filaT("Efectivo Bs:", f2(d.bs) + " Bs") + filaT("Transf.:", f2(d.transf) + " Bs") + filaT("Biopago:", f2(d.biopago) + " Bs") +
     filaT("Cashea:", "$" + f2(d.cashea)) + filaT("Zelle:", "$" + f2(d.zelle)) + filaT("Efectivo $:", "$" + f2(d.efUsd)) + falt + '<div class="t-line"></div>' +
     filaT("TOTAL Bs:", f2(d.totalBs) + " Bs", true) + filaT("TOTAL $:", "$" + f2(d.totalUsd), true);
@@ -457,10 +518,11 @@ $("btn-guardar").onclick = async function () {
   if (!fechaOk()) return;
   const d = calcular(), caja = $("caja").value, f = calcFalt();
   if (!caja) return alert("No hay una caja seleccionada.");
+  if (!apertura) return alert("Primero haz la apertura de caja (arriba) con el fondo con el que abriste.");
   if (d.tasa <= 0) return alert("Ingrese una tasa válida.");
   this.disabled = true; this.innerText = "Guardando...";
   try {
-    await addDoc(collection(db, "cierres"), { ...extraFecha(), fecha: fechaCierre(), caja, cajero: perfil.nombre, uid: perfil.uid, tasa: d.tasa, punto: d.punto, bs: d.bs, transf: d.transf, biopago: d.biopago, cashea: d.cashea, zelle: d.zelle, efUsd: d.efUsd, fondoBs: d.fondoBs, fondoUsd: d.fondoUsd, bsContado: d.bsContado, efUsdContado: d.efUsdContado, totalBs: d.totalBs, totalUsd: d.totalUsd, faltantes: f.items, faltBs: f.faltBs, faltUsd: f.faltUsd, sobraBs: f.sobraBs, sobraUsd: f.sobraUsd, creado: serverTimestamp() });
+    await addDoc(collection(db, "cierres"), { ...extraFecha(), fecha: fechaCierre(), caja, cajero: perfil.nombre, uid: perfil.uid, tasa: d.tasa, punto: d.punto, bs: d.bs, transf: d.transf, biopago: d.biopago, cashea: d.cashea, zelle: d.zelle, efUsd: d.efUsd, aperturaId: apertura.id || "", fondoBs: d.fondoBs, fondoUsd: d.fondoUsd, bsContado: d.bsContado, efUsdContado: d.efUsdContado, totalBs: d.totalBs, totalUsd: d.totalUsd, faltantes: f.items, faltBs: f.faltBs, faltUsd: f.faltUsd, sobraBs: f.sobraBs, sobraUsd: f.sobraUsd, creado: serverTimestamp() });
     alert("✅ Cierre general guardado" + (fechaElegida() ? " con fecha " + fechaCierre() : "") + ".");
     document.querySelectorAll(".calc").forEach(el => { if (el.id !== "cashea") el.value = "0"; });
     document.querySelectorAll(".falt-sist").forEach(el => (el.value = ""));
@@ -598,7 +660,8 @@ async function cargarHist() {
   $("tarjetas").innerHTML = '<div class="vacio">Cargando historial...</div>';
   try {
     const [a, b] = await Promise.all([getDocs(query(collection(db, "cierres"), orderBy("creado", "desc"))), getDocs(query(collection(db, "cashea"), orderBy("creado", "desc")))]);
-    hist.cierres = a.docs.map(d => ({ id: d.id, ...d.data() })); hist.cashea = b.docs.map(d => ({ id: d.id, ...d.data() }));
+    const todos = a.docs.map(d => ({ id: d.id, ...d.data() }));
+    hist.cierres = todos.filter(r => r.tipo !== "apertura"); hist.aperturas = todos.filter(r => r.tipo === "apertura"); hist.cashea = b.docs.map(d => ({ id: d.id, ...d.data() }));
     if (!$("hist-fecha").value) $("hist-fecha").value = hoyISO();
     pintarCajerosHist();
     dibujar();
@@ -614,7 +677,7 @@ const diaISO = r => {
 const fFecha = r => (r.atrasado ? esc(r.fecha) + ' <b style="color:#e67e22">(atrasado' + (r.creado && r.creado.toDate ? ", cargado " + r.creado.toDate().toLocaleDateString("es-VE") : "") + ")</b>" : r.creado && r.creado.toDate ? r.creado.toDate().toLocaleString("es-VE") : r.fecha || "");
 function pintarCajerosHist() {
   const sel = $("hist-cajero"), act = sel.value;
-  const nombres = [...new Set([...hist.cierres, ...hist.cashea].map(r => String(r.cajero || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  const nombres = [...new Set([...hist.cierres, ...hist.cashea, ...hist.aperturas].map(r => String(r.cajero || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
   sel.innerHTML = '<option value="">Todos los cajeros</option>' + nombres.map(n => `<option${n === act ? " selected" : ""}>${esc(n)}</option>`).join("");
 }
 function dibujar() {
@@ -624,6 +687,7 @@ function dibujar() {
   const fecha = $("hist-fecha").value;
   const cajero = $("hist-cajero").value, deCajero = r => !cajero || String(r.cajero || "").trim() === cajero;
   const ci = esCaja ? hist.cierres.filter(r => diaISO(r) === fecha && deCajero(r)) : [];
+  const ap = esCaja ? hist.aperturas.filter(r => diaISO(r) === fecha && deCajero(r)) : [];
   const ca = esCaja ? [] : hist.cashea.filter(r => diaISO(r) === fecha && deCajero(r));
   $("s-bs").innerText = f2(ci.reduce((s, r) => s + (+r.totalBs || 0), 0)) + " Bs";
   $("s-usd").innerText = "$" + f2(ci.reduce((s, r) => s + (+r.totalUsd || 0), 0));
@@ -644,14 +708,16 @@ function dibujar() {
       l.map(it => esc(it.hora || "") + " — $" + f2(it.monto) + (it.tlf ? " · 📱 " + esc(it.tlf) : "")).join("<br>") + "</div>";
   };
   const h1 = ci.map(r => `<div class="card"><div class="card-top"><span class="badge">${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${fFecha(r)} | Tasa: <b>${f2(r.tasa)}</b></span></div>
-    <div class="card-grid"><div><span>Punto:</span><b>${f2(r.punto)} Bs</b></div><div><span>Efectivo:</span><b>${f2(r.bs)} Bs</b></div><div><span>Transf.:</span><b>${f2(r.transf)} Bs</b></div><div><span>Biopago:</span><b>${f2(r.biopago)} Bs</b></div><div><span>Cashea:</span><b>$${f2(r.cashea)}</b></div><div><span>Zelle:</span><b>$${f2(r.zelle)}</b></div>${r.efUsd ? `<div><span>Efectivo $:</span><b>$${f2(r.efUsd)}</b></div>` : ""}${(r.fondoBs || r.fondoUsd) ? `<div><span>Fondo:</span><b>${f2(r.fondoBs)} Bs | $${f2(r.fondoUsd)}</b></div>` : ""}<div><span>Faltante:</span><b style="color:#c0392b">${f2(r.faltBs || 0)} Bs | $${f2(r.faltUsd || 0)}</b></div></div>
+    <div class="card-grid"><div><span>Punto:</span><b>${f2(r.punto)} Bs</b></div><div><span>Efectivo:</span><b>${f2(r.bs)} Bs</b></div><div><span>Transf.:</span><b>${f2(r.transf)} Bs</b></div><div><span>Biopago:</span><b>${f2(r.biopago)} Bs</b></div><div><span>Cashea:</span><b>$${f2(r.cashea)}</b></div><div><span>Zelle:</span><b>$${f2(r.zelle)}</b></div>${r.efUsd ? `<div><span>Efectivo $:</span><b>$${f2(r.efUsd)}</b></div>` : ""}${(r.fondoBs || r.fondoUsd) ? `<div><span>Fondo apertura:</span><b>${f2(r.fondoBs)} Bs | $${f2(r.fondoUsd)}</b></div>` : ""}<div><span>Faltante:</span><b style="color:#c0392b">${f2(r.faltBs || 0)} Bs | $${f2(r.faltUsd || 0)}</b></div></div>
     ${detalleFalt(r)}
     <div class="card-bottom"><div class="card-tot">${f2(r.totalBs)} Bs | $${f2(r.totalUsd)}</div><button type="button" class="btn-red" data-del="cierres" data-id="${r.id}">🗑️ Eliminar</button></div></div>`).join("");
   const h2 = ca.map(r => `<div class="card cas"><div class="card-top"><span class="badge">CASHEA • ${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${fFecha(r)} | Ventas: <b>${r.ventas}</b></span></div>
     <div class="card-grid"><div><span>Bruto:</span><b>$${f2(r.bruto)}</b></div><div><span>Comisión 4%:</span><b style="color:#c0392b">-$${f2(r.comision)}</b></div><div><span>Tasa:</span><b>${f2(r.tasa)} Bs</b></div><div><span>Neto Bs:</span><b>${f2(r.netoBs)} Bs</b></div></div>
     ${detalleCas(r)}
     <div class="card-bottom"><div class="card-tot">Neto: $${f2(r.neto)}</div><button type="button" class="btn-red" data-del="cashea" data-id="${r.id}">🗑️ Eliminar</button></div></div>`).join("");
-  $("tarjetas").innerHTML = h1 + h2 || '<div class="vacio">No hay cierres de ese día' + (cajero ? " para " + esc(cajero) : "") + ' en esta pestaña.</div>';
+  const h0 = ap.map(r => `<div class="card ape"><div class="card-top"><span class="badge">🔓 APERTURA • ${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${esc(r.fecha)}${r.hora ? " · " + esc(r.hora) : ""}${r.atrasado ? ' <b style="color:#e67e22">(cargada después)</b>' : ""}</span></div>
+    <div class="card-bottom"><div class="card-tot">Fondo: ${f2(r.fondoBs)} Bs | $${f2(r.fondoUsd)}</div><button type="button" class="btn-red" data-del="cierres" data-id="${r.id}">🗑️ Eliminar</button></div></div>`).join("");
+  $("tarjetas").innerHTML = h0 + h1 + h2 || '<div class="vacio">No hay cierres de ese día' + (cajero ? " para " + esc(cajero) : "") + ' en esta pestaña.</div>';
 }
 $("ht-caja").onclick = () => { histTipo = "caja"; dibujar(); };
 $("ht-cashea").onclick = () => { histTipo = "cashea"; dibujar(); };
