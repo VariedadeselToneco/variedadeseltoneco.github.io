@@ -126,8 +126,13 @@ button:disabled{opacity:.6}
 
   <div id="vista-general">
     <div class="row stack">
+      <div class="form-group"><label>💰 Fondo de caja (Bs)</label><input type="text" id="fondo-bs" class="fondo" inputmode="decimal" value="0"></div>
+      <div class="form-group"><label>💰 Fondo de caja ($)</label><input type="text" id="fondo-usd" class="fondo" inputmode="decimal" value="0"></div>
+    </div>
+    <p class="tasa-status" style="margin:-4px 0 10px">El fondo es el sencillo con el que abre la caja. Cuenta <b>todo</b> el efectivo de la gaveta (con el fondo incluido): la app resta el fondo sola.</p>
+    <div class="row stack">
       <div class="form-group"><label>Punto de Venta (Bs)</label><input type="text" id="punto" class="calc" inputmode="decimal" value="0"></div>
-      <div class="form-group"><label>Efectivo (Bs)</label><input type="text" id="bs" class="calc" inputmode="decimal" value="0"></div>
+      <div class="form-group"><label>Efectivo contado (Bs)</label><input type="text" id="bs" class="calc" inputmode="decimal" value="0"><span class="tasa-status" id="ef-bs-info"></span></div>
     </div>
     <div class="row stack">
       <div class="form-group"><label>Transferencia (Bs)</label><input type="text" id="transferencia" class="calc" inputmode="decimal" value="0"></div>
@@ -136,6 +141,10 @@ button:disabled{opacity:.6}
     <div class="row stack">
       <div class="form-group"><label>Cashea ($) — neto −4%</label><input type="text" id="cashea" class="calc" inputmode="decimal" value="0" readonly><span class="tasa-status" id="cashea-info">Se toma solo de la pestaña Cashea</span></div>
       <div class="form-group"><label>Zelle ($)</label><input type="text" id="zelle" class="calc" inputmode="decimal" value="0"></div>
+    </div>
+    <div class="row stack">
+      <div class="form-group"><label>Efectivo contado ($)</label><input type="text" id="efusd" class="calc" inputmode="decimal" value="0"><span class="tasa-status" id="ef-usd-info"></span></div>
+      <div class="form-group"></div>
     </div>
     <div class="totales">
       <p>Total en Bs: <span id="lbl-total-bs">0.00</span> Bs</p>
@@ -151,6 +160,7 @@ button:disabled{opacity:.6}
       <div class="falt-row" data-canal="Biopago" data-moneda="Bs"><span class="falt-nom">Biopago</span><input type="text" class="falt-sist" inputmode="decimal" placeholder="—"><span class="falt-caja">0.00</span><b class="falt-dif">—</b></div>
       <div class="falt-row" data-canal="Cashea" data-moneda="US$"><span class="falt-nom">Cashea $</span><input type="text" class="falt-sist" inputmode="decimal" placeholder="—"><span class="falt-caja">0.00</span><b class="falt-dif">—</b></div>
       <div class="falt-row" data-canal="Zelle" data-moneda="US$"><span class="falt-nom">Zelle $</span><input type="text" class="falt-sist" inputmode="decimal" placeholder="—"><span class="falt-caja">0.00</span><b class="falt-dif">—</b></div>
+      <div class="falt-row" data-canal="Efectivo $" data-moneda="US$"><span class="falt-nom">Efectivo $</span><input type="text" class="falt-sist" inputmode="decimal" placeholder="—"><span class="falt-caja">0.00</span><b class="falt-dif">—</b></div>
     </div>
     <p class="tasa-status" style="margin-bottom:10px">Escribe el monto que dice el sistema en cada área; el faltante se resta solo. Áreas en blanco no se cuentan.</p>
     <div class="btn-group">
@@ -376,7 +386,7 @@ function iniciarUI() {
   fechaTocada = false; ponerHoy();
   $("cajero").value = perfil.nombre;
   $("l-pass").value = "";
-  pintarCajas(); renderCashea(); cargarSistema(); calcFalt(); calcular();
+  pintarCajas(); cargarFondo(); renderCashea(); cargarSistema(); calcFalt(); calcular();
 }
 
 /* ---------- CAJAS ---------- */
@@ -390,7 +400,7 @@ function pintarCajas() {
   if (perfil.rol !== "admin" && perfil.caja) { sel.value = perfil.caja; sel.disabled = true; }
   else sel.disabled = false;
 }
-$("caja").onchange = () => { renderCashea(); cargarSistema(); calcFalt(); };
+$("caja").onchange = () => { cargarFondo(); renderCashea(); cargarSistema(); calcFalt(); };
 
 /* ---------- TASA ---------- */
 (async function () {
@@ -409,13 +419,23 @@ $("tab-cashea").onclick = () => { $("tab-cashea").classList.add("active"); $("ta
 
 /* ---------- CIERRE GENERAL ---------- */
 function calcular() {
-  const tasa = numVal("tasa"), punto = numVal("punto"), bs = numVal("bs"), transf = numVal("transferencia"), biopago = numVal("biopago"), cashea = numVal("cashea"), zelle = numVal("zelle");
-  const sBs = punto + bs + transf + biopago, sUsd = cashea + zelle;
+  const tasa = numVal("tasa"), punto = numVal("punto"), transf = numVal("transferencia"), biopago = numVal("biopago"), cashea = numVal("cashea"), zelle = numVal("zelle");
+  /* Efectivo: se cuenta todo lo de la gaveta y se le resta el fondo de caja */
+  const fondoBs = numVal("fondo-bs"), fondoUsd = numVal("fondo-usd"), bsContado = numVal("bs"), efUsdContado = numVal("efusd");
+  /* Si todavía no se ha contado (0), no se resta nada para que no salgan totales en negativo */
+  const bs = bsContado ? +(bsContado - fondoBs).toFixed(2) : 0, efUsd = efUsdContado ? +(efUsdContado - fondoUsd).toFixed(2) : 0;
+  const infoEf = (el, contado, fondo, neto, pre, suf) => { el.innerHTML = !fondo ? "" : !contado ? "Cuenta todo el efectivo de la gaveta, con el fondo incluido." : neto < 0 ? "⚠️ Contaste menos que el fondo (" + pre + f2(fondo) + suf + ")" : "Venta en efectivo: <b>" + pre + f2(contado) + suf + " − fondo " + pre + f2(fondo) + suf + " = " + pre + f2(neto) + suf + "</b>"; el.style.color = contado && neto < 0 ? "#c0392b" : ""; };
+  infoEf($("ef-bs-info"), bsContado, fondoBs, bs, "", " Bs"); infoEf($("ef-usd-info"), efUsdContado, fondoUsd, efUsd, "$", "");
+  const sBs = punto + bs + transf + biopago, sUsd = cashea + zelle + efUsd;
   const totalBs = sBs + sUsd * tasa, totalUsd = tasa > 0 ? sBs / tasa + sUsd : sUsd;
   $("lbl-total-bs").innerText = f2(totalBs); $("lbl-total-usd").innerText = f2(totalUsd);
-  return { tasa, punto, bs, transf, biopago, cashea, zelle, totalBs, totalUsd };
+  return { tasa, punto, bs, transf, biopago, cashea, zelle, efUsd, fondoBs, fondoUsd, bsContado, efUsdContado, totalBs, totalUsd };
 }
 document.querySelectorAll(".calc").forEach(el => { el.addEventListener("input", calcular); el.addEventListener("focus", () => el.select()); });
+/* El fondo de caja se recuerda por caja (casi siempre es el mismo todos los días) */
+const keyF = () => "fondo_" + ($("caja").value || "").replace(/\s/g, "");
+function cargarFondo() { const o = JSON.parse(localStorage.getItem(keyF()) || "{}"); $("fondo-bs").value = o.bs || "0"; $("fondo-usd").value = o.usd || "0"; }
+document.querySelectorAll(".fondo").forEach(el => { el.addEventListener("input", () => { localStorage.setItem(keyF(), JSON.stringify({ bs: $("fondo-bs").value, usd: $("fondo-usd").value })); calcular(); calcFalt(); }); el.addEventListener("focus", () => el.select()); });
 
 $("btn-imprimir").onclick = () => {
   const d = calcular(), f = calcFalt();
@@ -426,8 +446,9 @@ $("btn-imprimir").onclick = () => {
   $("p-titulo").innerText = "CIERRE DE CAJA DIARIO";
   $("p-fecha").innerText = fechaElegida() ? fechaCierre() + " (cierre atrasado)" : new Date().toLocaleString("es-VE");
   $("p-cuerpo").innerHTML = filaT("Caja:", esc($("caja").value)) + filaT("Cajero:", esc($("cajero").value)) + filaT("Tasa:", f2(d.tasa) + " Bs/$") + '<div class="t-line"></div>' +
-    filaT("Punto:", f2(d.punto) + " Bs") + filaT("Efectivo:", f2(d.bs) + " Bs") + filaT("Transf.:", f2(d.transf) + " Bs") + filaT("Biopago:", f2(d.biopago) + " Bs") +
-    filaT("Cashea:", "$" + f2(d.cashea)) + filaT("Zelle:", "$" + f2(d.zelle)) + falt + '<div class="t-line"></div>' +
+    ((d.fondoBs || d.fondoUsd) ? filaT("Fondo de caja:", f2(d.fondoBs) + " Bs | $" + f2(d.fondoUsd)) + filaT("Efectivo contado:", f2(d.bsContado) + " Bs | $" + f2(d.efUsdContado)) + '<div class="t-line"></div>' : "") +
+    filaT("Punto:", f2(d.punto) + " Bs") + filaT("Efectivo Bs:", f2(d.bs) + " Bs") + filaT("Transf.:", f2(d.transf) + " Bs") + filaT("Biopago:", f2(d.biopago) + " Bs") +
+    filaT("Cashea:", "$" + f2(d.cashea)) + filaT("Zelle:", "$" + f2(d.zelle)) + filaT("Efectivo $:", "$" + f2(d.efUsd)) + falt + '<div class="t-line"></div>' +
     filaT("TOTAL Bs:", f2(d.totalBs) + " Bs", true) + filaT("TOTAL $:", "$" + f2(d.totalUsd), true);
   window.print();
 };
@@ -439,7 +460,7 @@ $("btn-guardar").onclick = async function () {
   if (d.tasa <= 0) return alert("Ingrese una tasa válida.");
   this.disabled = true; this.innerText = "Guardando...";
   try {
-    await addDoc(collection(db, "cierres"), { ...extraFecha(), fecha: fechaCierre(), caja, cajero: perfil.nombre, uid: perfil.uid, tasa: d.tasa, punto: d.punto, bs: d.bs, transf: d.transf, biopago: d.biopago, cashea: d.cashea, zelle: d.zelle, totalBs: d.totalBs, totalUsd: d.totalUsd, faltantes: f.items, faltBs: f.faltBs, faltUsd: f.faltUsd, sobraBs: f.sobraBs, sobraUsd: f.sobraUsd, creado: serverTimestamp() });
+    await addDoc(collection(db, "cierres"), { ...extraFecha(), fecha: fechaCierre(), caja, cajero: perfil.nombre, uid: perfil.uid, tasa: d.tasa, punto: d.punto, bs: d.bs, transf: d.transf, biopago: d.biopago, cashea: d.cashea, zelle: d.zelle, efUsd: d.efUsd, fondoBs: d.fondoBs, fondoUsd: d.fondoUsd, bsContado: d.bsContado, efUsdContado: d.efUsdContado, totalBs: d.totalBs, totalUsd: d.totalUsd, faltantes: f.items, faltBs: f.faltBs, faltUsd: f.faltUsd, sobraBs: f.sobraBs, sobraUsd: f.sobraUsd, creado: serverTimestamp() });
     alert("✅ Cierre general guardado" + (fechaElegida() ? " con fecha " + fechaCierre() : "") + ".");
     document.querySelectorAll(".calc").forEach(el => { if (el.id !== "cashea") el.value = "0"; });
     document.querySelectorAll(".falt-sist").forEach(el => (el.value = ""));
@@ -449,7 +470,7 @@ $("btn-guardar").onclick = async function () {
 };
 
 /* ---------- FALTANTES (Sistema vs Caja) ---------- */
-const CANAL_FUENTE = { Punto: "punto", Efectivo: "bs", Transferencia: "transferencia", Biopago: "biopago", Cashea: "cashea", Zelle: "zelle" };
+const CANAL_FUENTE = { Punto: "punto", Efectivo: "bs", Transferencia: "transferencia", Biopago: "biopago", Cashea: "cashea", Zelle: "zelle", "Efectivo $": "efUsd" };
 const keyS = () => "falt_sist_" + ($("caja").value || "").replace(/\s/g, "");
 
 function guardarSistema() {
@@ -463,12 +484,12 @@ function cargarSistema() {
 }
 
 function calcFalt() {
-  const items = [];
+  const items = [], dCaja = calcular();
   let faltBs = 0, faltUsd = 0, sobraBs = 0, sobraUsd = 0;
   document.querySelectorAll(".falt-row").forEach(row => {
     const canal = row.dataset.canal, mon = row.dataset.moneda;
     const inp = row.querySelector(".falt-sist"), cajaEl = row.querySelector(".falt-caja"), difEl = row.querySelector(".falt-dif");
-    const caja = +(numVal(CANAL_FUENTE[canal]) || 0);
+    const caja = +(dCaja[CANAL_FUENTE[canal]] || 0);
     cajaEl.innerText = f2(caja);
     const raw = inp.value.trim();
     if (raw === "") { difEl.innerText = "—"; difEl.className = "falt-dif"; return; }
@@ -623,7 +644,7 @@ function dibujar() {
       l.map(it => esc(it.hora || "") + " — $" + f2(it.monto) + (it.tlf ? " · 📱 " + esc(it.tlf) : "")).join("<br>") + "</div>";
   };
   const h1 = ci.map(r => `<div class="card"><div class="card-top"><span class="badge">${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${fFecha(r)} | Tasa: <b>${f2(r.tasa)}</b></span></div>
-    <div class="card-grid"><div><span>Punto:</span><b>${f2(r.punto)} Bs</b></div><div><span>Efectivo:</span><b>${f2(r.bs)} Bs</b></div><div><span>Transf.:</span><b>${f2(r.transf)} Bs</b></div><div><span>Biopago:</span><b>${f2(r.biopago)} Bs</b></div><div><span>Cashea:</span><b>$${f2(r.cashea)}</b></div><div><span>Zelle:</span><b>$${f2(r.zelle)}</b></div><div><span>Faltante:</span><b style="color:#c0392b">${f2(r.faltBs || 0)} Bs | $${f2(r.faltUsd || 0)}</b></div></div>
+    <div class="card-grid"><div><span>Punto:</span><b>${f2(r.punto)} Bs</b></div><div><span>Efectivo:</span><b>${f2(r.bs)} Bs</b></div><div><span>Transf.:</span><b>${f2(r.transf)} Bs</b></div><div><span>Biopago:</span><b>${f2(r.biopago)} Bs</b></div><div><span>Cashea:</span><b>$${f2(r.cashea)}</b></div><div><span>Zelle:</span><b>$${f2(r.zelle)}</b></div>${r.efUsd ? `<div><span>Efectivo $:</span><b>$${f2(r.efUsd)}</b></div>` : ""}${(r.fondoBs || r.fondoUsd) ? `<div><span>Fondo:</span><b>${f2(r.fondoBs)} Bs | $${f2(r.fondoUsd)}</b></div>` : ""}<div><span>Faltante:</span><b style="color:#c0392b">${f2(r.faltBs || 0)} Bs | $${f2(r.faltUsd || 0)}</b></div></div>
     ${detalleFalt(r)}
     <div class="card-bottom"><div class="card-tot">${f2(r.totalBs)} Bs | $${f2(r.totalUsd)}</div><button type="button" class="btn-red" data-del="cierres" data-id="${r.id}">🗑️ Eliminar</button></div></div>`).join("");
   const h2 = ca.map(r => `<div class="card cas"><div class="card-top"><span class="badge">CASHEA • ${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${fFecha(r)} | Ventas: <b>${r.ventas}</b></span></div>
