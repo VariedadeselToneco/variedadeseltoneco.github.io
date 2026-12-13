@@ -56,6 +56,17 @@ button:disabled{opacity:.6}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
 .card{border:1px solid #d5dbdb;border-radius:10px;padding:14px;background:#fff;border-left:5px solid var(--primary)}
 .card.cas{border-left-color:var(--accent)}
+.arq{margin-top:10px;border:1px solid #d6eaf8;background:#f4f9fd;border-radius:8px;padding:10px}
+.arq h4{margin:0 0 8px;font-size:14px;color:var(--primary)}
+.arq-row{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;gap:6px;align-items:center;font-size:13px;padding:3px 0;border-bottom:1px dashed #e5e8e8}
+.arq-row input,.arq-obs input,.arq-obs select{width:100%;padding:6px;font-size:13px;border:1px solid #ccd1d1;border-radius:5px;min-height:32px;box-sizing:border-box}
+.arq-head{font-weight:bold;color:#566573;font-size:11px;text-transform:uppercase}
+.d-neg{color:var(--danger);font-weight:bold}.d-pos{color:var(--success);font-weight:bold}
+.arq-obs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.arq-obs .full{grid-column:1/-1}
+.arq-tag{display:inline-block;border-radius:5px;padding:2px 7px;font-size:11px;font-weight:bold;margin:4px 4px 0 0}
+.tag-ok{background:#d5f5e3;color:#1e8449}.tag-falt{background:#fadbd8;color:#c0392b}
+.acum{border:2px solid var(--danger);background:#fdedec;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px}
 .card.ape{border-left-color:var(--success);background:#f4fbf6}
 .apertura{border:2px solid var(--success);background:#f4fbf6;border-radius:10px;padding:12px 14px;margin:6px 0 14px}
 .apertura.pend{border-color:var(--accent);background:#fef9e7}
@@ -163,6 +174,13 @@ button:disabled{opacity:.6}
       <div class="form-group"><label>Efectivo contado ($)</label><input type="text" id="efusd" class="calc" inputmode="decimal" value="0"><span class="tasa-status" id="ef-usd-info"></span></div>
       <div class="form-group"></div>
     </div>
+    <label>💸 Avances de efectivo (Bs)</label>
+    <div class="add-row">
+      <input type="text" id="avance-monto" inputmode="decimal" placeholder="Monto en Bs" style="flex:1">
+      <button type="button" class="btn-add" id="btn-add-avance">+ Agregar</button>
+    </div>
+    <div class="lista" id="avances-lista"></div>
+    <p class="tasa-status" style="margin:-6px 0 12px">Anota cada avance que le des a un cliente. Se van sumando y se le suman al efectivo, porque ese efectivo salió de la gaveta. Total avances: <b id="lbl-avances">0.00 Bs</b></p>
     <div class="totales">
       <p>Total en Bs: <span id="lbl-total-bs">0.00</span> Bs</p>
       <p>Total en $: $<span id="lbl-total-usd">0.00</span></p>
@@ -343,7 +361,7 @@ function pintarFecha() {
   else if (v > h) { fc.style.borderColor = "#c0392b"; info.innerHTML = "❌ No puedes elegir una fecha futura. Toca <b>Hoy</b>."; }
   else if (v === h) { fc.style.borderColor = ""; info.innerHTML = "✅ Cierre de <b>hoy " + isoADmy(h) + "</b>. Si se te olvidó un cierre, busca esa fecha y llénalo."; }
   else { fc.style.borderColor = "#e67e22"; info.innerHTML = "⚠️ Vas a cargar el cierre del <b>" + isoADmy(v) + "</b> (día anterior)."; }
-  if (v !== fechaPrev) { fechaPrev = v; cargarCasheaDia(); if (perfil && v && v <= h) cargarApertura(); }
+  if (v !== fechaPrev) { fechaPrev = v; cargarCasheaDia(); if (perfil && v && v <= h) { cargarApertura(); renderAvances(); } }
 }
 function ponerHoy() { const fc = $("fecha-cierre"); fc.value = hoyISO(); fechaTocada = false; pintarFecha(); }
 /* Si la app quedó abierta de un día para otro y nadie tocó la fecha, pasa sola al día nuevo */
@@ -403,7 +421,7 @@ function iniciarUI() {
   fechaTocada = false; ponerHoy();
   $("cajero").value = perfil.nombre;
   $("l-pass").value = "";
-  pintarCajas(); cargarApertura(); renderCashea(); cargarSistema(); calcFalt(); calcular();
+  pintarCajas(); cargarApertura(); renderAvances(); renderCashea(); cargarSistema(); calcFalt(); calcular();
 }
 
 /* ---------- CAJAS ---------- */
@@ -417,7 +435,7 @@ function pintarCajas() {
   if (perfil.rol !== "admin" && perfil.caja) { sel.value = perfil.caja; sel.disabled = true; }
   else sel.disabled = false;
 }
-$("caja").onchange = () => { cargarApertura(); renderCashea(); cargarSistema(); calcFalt(); };
+$("caja").onchange = () => { cargarApertura(); renderAvances(); renderCashea(); cargarSistema(); calcFalt(); };
 
 /* ---------- TASA ---------- */
 (async function () {
@@ -440,15 +458,41 @@ function calcular() {
   /* Efectivo: se cuenta todo lo de la gaveta y se le resta el fondo de caja */
   const fondoBs = numVal("fondo-bs"), fondoUsd = numVal("fondo-usd"), bsContado = numVal("bs"), efUsdContado = numVal("efusd");
   /* Si todavía no se ha contado (0), no se resta nada para que no salgan totales en negativo */
-  const bs = bsContado ? +(bsContado - fondoBs).toFixed(2) : 0, efUsd = efUsdContado ? +(efUsdContado - fondoUsd).toFixed(2) : 0;
+  const avances = perfil ? totalAv() : 0;
+  const bs = bsContado || avances ? +(bsContado - (bsContado ? fondoBs : 0) + avances).toFixed(2) : 0, efUsd = efUsdContado ? +(efUsdContado - fondoUsd).toFixed(2) : 0;
   const infoEf = (el, contado, fondo, neto, pre, suf) => { el.innerHTML = !fondo ? "" : !contado ? "Cuenta todo el efectivo de la gaveta, con el fondo incluido." : neto < 0 ? "⚠️ Contaste menos que el fondo (" + pre + f2(fondo) + suf + ")" : "Venta en efectivo: <b>" + pre + f2(contado) + suf + " − fondo " + pre + f2(fondo) + suf + " = " + pre + f2(neto) + suf + "</b>"; el.style.color = contado && neto < 0 ? "#c0392b" : ""; };
-  infoEf($("ef-bs-info"), bsContado, fondoBs, bs, "", " Bs"); infoEf($("ef-usd-info"), efUsdContado, fondoUsd, efUsd, "$", "");
+  infoEf($("ef-bs-info"), bsContado, fondoBs, bs - avances, "", " Bs");
+  if (avances) $("ef-bs-info").innerHTML += (fondoBs ? "<br>" : "") + "+ avances " + f2(avances) + " Bs = <b>" + f2(bs) + " Bs</b> de venta en efectivo"; infoEf($("ef-usd-info"), efUsdContado, fondoUsd, efUsd, "$", "");
   const sBs = punto + bs + transf + biopago, sUsd = cashea + zelle + efUsd;
   const totalBs = sBs + sUsd * tasa, totalUsd = tasa > 0 ? sBs / tasa + sUsd : sUsd;
   $("lbl-total-bs").innerText = f2(totalBs); $("lbl-total-usd").innerText = f2(totalUsd);
-  return { tasa, punto, bs, transf, biopago, cashea, zelle, efUsd, fondoBs, fondoUsd, bsContado, efUsdContado, totalBs, totalUsd };
+  return { tasa, punto, bs, transf, biopago, cashea, zelle, efUsd, fondoBs, fondoUsd, bsContado, efUsdContado, avances, totalBs, totalUsd };
 }
 document.querySelectorAll(".calc").forEach(el => { el.addEventListener("input", calcular); el.addEventListener("focus", () => el.select()); });
+/* ---------- AVANCES DE EFECTIVO (Bs) ----------
+   Se guardan en este equipo por caja y día hasta que se guarda el cierre */
+const keyAv = () => "avances_" + ($("caja").value || "").replace(/\s/g, "") + "_" + ($("fecha-cierre").value || hoyISO());
+const getAv = () => JSON.parse(localStorage.getItem(keyAv()) || "[]");
+const setAv = a => localStorage.setItem(keyAv(), JSON.stringify(a));
+const totalAv = () => +getAv().reduce((t, it) => t + (+it.monto || 0), 0).toFixed(2);
+function renderAvances() {
+  if (!perfil) return;
+  const l = getAv();
+  $("avances-lista").innerHTML = l.length ? l.map((it, i) => `<div class="item"><span>${i + 1}. ${esc(it.hora)} — <b>${f2(it.monto)} Bs</b></span><button type="button" class="btn-del-item" data-av="${i}">✕</button></div>`).join("")
+    : '<div class="vacio" style="padding:8px">Sin avances</div>';
+  $("lbl-avances").innerText = f2(totalAv()) + " Bs";
+  calcular(); calcFalt();
+}
+function addAvance() {
+  const m = parseFloat($("avance-monto").value.replace(",", ".")) || 0;
+  if (m <= 0) return alert("Escribe el monto del avance en Bs.");
+  const l = getAv(); l.push({ hora: new Date().toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }), monto: m });
+  setAv(l); $("avance-monto").value = ""; $("avance-monto").focus(); renderAvances();
+}
+$("btn-add-avance").onclick = addAvance;
+$("avance-monto").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addAvance(); } };
+$("avances-lista").onclick = e => { const b = e.target.closest("[data-av]"); if (!b || !confirm("¿Quitar este avance?")) return; const l = getAv(); l.splice(+b.dataset.av, 1); setAv(l); renderAvances(); };
+
 /* ---------- APERTURA DE CAJA ----------
    Se guarda en la colección "cierres" con tipo "apertura" (una por caja y día).
    También se guarda una copia en este equipo por si no hay internet. */
@@ -509,7 +553,7 @@ $("btn-imprimir").onclick = () => {
   $("p-cuerpo").innerHTML = filaT("Caja:", esc($("caja").value)) + filaT("Cajero:", esc($("cajero").value)) + filaT("Tasa:", f2(d.tasa) + " Bs/$") + '<div class="t-line"></div>' +
     ((d.fondoBs || d.fondoUsd) ? filaT("Fondo apertura:", f2(d.fondoBs) + " Bs | $" + f2(d.fondoUsd)) + filaT("Efectivo contado:", f2(d.bsContado) + " Bs | $" + f2(d.efUsdContado)) + '<div class="t-line"></div>' : "") +
     filaT("Punto:", f2(d.punto) + " Bs") + filaT("Efectivo Bs:", f2(d.bs) + " Bs") + filaT("Transf.:", f2(d.transf) + " Bs") + filaT("Biopago:", f2(d.biopago) + " Bs") +
-    filaT("Cashea:", "$" + f2(d.cashea)) + filaT("Zelle:", "$" + f2(d.zelle)) + filaT("Efectivo $:", "$" + f2(d.efUsd)) + falt + '<div class="t-line"></div>' +
+    filaT("Cashea:", "$" + f2(d.cashea)) + filaT("Zelle:", "$" + f2(d.zelle)) + filaT("Efectivo $:", "$" + f2(d.efUsd)) + (d.avances ? filaT("Avances (en efectivo):", f2(d.avances) + " Bs") : "") + falt + '<div class="t-line"></div>' +
     filaT("TOTAL Bs:", f2(d.totalBs) + " Bs", true) + filaT("TOTAL $:", "$" + f2(d.totalUsd), true);
   window.print();
 };
@@ -522,10 +566,11 @@ $("btn-guardar").onclick = async function () {
   if (d.tasa <= 0) return alert("Ingrese una tasa válida.");
   this.disabled = true; this.innerText = "Guardando...";
   try {
-    await addDoc(collection(db, "cierres"), { ...extraFecha(), fecha: fechaCierre(), caja, cajero: perfil.nombre, uid: perfil.uid, tasa: d.tasa, punto: d.punto, bs: d.bs, transf: d.transf, biopago: d.biopago, cashea: d.cashea, zelle: d.zelle, efUsd: d.efUsd, aperturaId: apertura.id || "", fondoBs: d.fondoBs, fondoUsd: d.fondoUsd, bsContado: d.bsContado, efUsdContado: d.efUsdContado, totalBs: d.totalBs, totalUsd: d.totalUsd, faltantes: f.items, faltBs: f.faltBs, faltUsd: f.faltUsd, sobraBs: f.sobraBs, sobraUsd: f.sobraUsd, creado: serverTimestamp() });
+    await addDoc(collection(db, "cierres"), { ...extraFecha(), fecha: fechaCierre(), caja, cajero: perfil.nombre, uid: perfil.uid, tasa: d.tasa, punto: d.punto, bs: d.bs, transf: d.transf, biopago: d.biopago, cashea: d.cashea, zelle: d.zelle, efUsd: d.efUsd, aperturaId: apertura.id || "", avancesBs: d.avances, avances: getAv(), fondoBs: d.fondoBs, fondoUsd: d.fondoUsd, bsContado: d.bsContado, efUsdContado: d.efUsdContado, totalBs: d.totalBs, totalUsd: d.totalUsd, faltantes: f.items, faltBs: f.faltBs, faltUsd: f.faltUsd, sobraBs: f.sobraBs, sobraUsd: f.sobraUsd, creado: serverTimestamp() });
     alert("✅ Cierre general guardado" + (fechaElegida() ? " con fecha " + fechaCierre() : "") + ".");
     document.querySelectorAll(".calc").forEach(el => { if (el.id !== "cashea") el.value = "0"; });
     document.querySelectorAll(".falt-sist").forEach(el => (el.value = ""));
+    setAv([]); renderAvances();
     guardarSistema(); renderCashea(); calcFalt(); calcular();
   } catch (e) { alert("❌ Error: " + e.message); }
   this.disabled = false; this.innerText = "☁️ Guardar Cierre";
@@ -667,6 +712,58 @@ async function cargarHist() {
     dibujar();
   } catch (e) { $("tarjetas").innerHTML = '<div class="vacio" style="color:red">Error al cargar: ' + esc(e.message) + "</div>"; }
 }
+/* Arqueo del administrador: lo que dice el sistema vs lo que entregó el cajero */
+const AREAS = [["Punto", "punto", "Bs"], ["Efectivo Bs", "bs", "Bs"], ["Transferencia", "transf", "Bs"], ["Biopago", "biopago", "Bs"], ["Cashea", "cashea", "$"], ["Zelle", "zelle", "$"], ["Efectivo $", "efUsd", "$"]];
+const fm = (v, m) => (m === "$" ? "$" + f2(v) : f2(v) + " Bs");
+const sumObs = l => (l || []).reduce((t, o) => { o.moneda === "$" ? (t.usd += +o.monto || 0) : (t.bs += +o.monto || 0); return t; }, { bs: 0, usd: 0 });
+let arqAbierto = null;
+function sistemaPrevio(r, area) {
+  if (r.arqueo && r.arqueo.sistema && r.arqueo.sistema[area] !== undefined) return r.arqueo.sistema[area];
+  const canal = { "Efectivo Bs": "Efectivo" }[area] || area;
+  const f = (r.faltantes || []).find(it => it.tipo === canal);
+  return f ? f.sistema : "";
+}
+function arqueoHTML(r) {
+  const obs = r.observaciones || [], so = sumObs(obs), dif = r.arqueo && r.arqueo.dif;
+  const tags = (dif ? (dif.bs || dif.usd ? `<span class="arq-tag tag-falt">🔎 Arqueado · diferencia ${f2(dif.bs)} Bs | $${f2(dif.usd)}</span>` : '<span class="arq-tag tag-ok">✅ Arqueado · cuadra</span>') : "") +
+    (obs.length ? `<span class="arq-tag tag-falt">📝 Faltante anotado: ${f2(so.bs)} Bs | $${f2(so.usd)}</span>` : "");
+  const btn = `<button type="button" class="btn-red" style="background:#d6eaf8;color:#154360;border-color:#aed6f1" data-arq="${r.id}">🔎 Arqueo</button>`;
+  if (arqAbierto !== r.id) return { tags, btn, panel: "" };
+  const filas = AREAS.map(([a, k, m]) => { const v = sistemaPrevio(r, a);
+    return `<div class="arq-row"><span>${/[$]|Bs/.test(a) ? a : a + " (" + m + ")"}</span><input type="text" inputmode="decimal" data-arq-sist="${a}" data-caja="${+r[k] || 0}" data-mon="${m}" value="${v === "" ? "" : esc(v)}" placeholder="—"><span>${fm(+r[k] || 0, m)}</span><span class="arq-dif" data-dif-de="${a}">—</span></div>`; }).join("");
+  const listaObs = obs.length ? obs.map((o, i) => `<div class="item"><span><b>${esc(o.area)}</b> — ${fm(o.monto, o.moneda)}${o.nota ? " · " + esc(o.nota) : ""} <small style="color:#7f8c8d">${esc(o.cuando || "")}</small></span><button type="button" class="btn-del-item" data-delobs="${i}" data-id="${r.id}">✕</button></div>`).join("") : '<div class="vacio" style="padding:8px">Sin observaciones</div>';
+  const panel = `<div class="arq" data-arq-de="${r.id}"><h4>🔎 Arqueo — escribe lo que dice el sistema</h4>
+    <div class="arq-row arq-head"><span>Área</span><span>Sistema</span><span>Entregó</span><span>Diferencia</span></div>${filas}
+    <div class="arq-row" style="border:0;font-weight:bold"><span>Total</span><span></span><span></span><span id="arq-tot-${r.id}">—</span></div>
+    <button type="button" class="action-btn btn-primary" style="width:100%;margin-top:8px" data-guardar-arq="${r.id}">💾 Guardar arqueo</button>
+    <h4 style="margin-top:14px">📝 Observaciones — faltante del cajero</h4>
+    <div class="lista" style="margin-bottom:6px">${listaObs}</div>
+    <div class="arq-obs"><select id="obs-area-${r.id}">${AREAS.map(([a, , m]) => `<option value="${a}" data-mon="${m}">${a}</option>`).join("")}</select>
+      <input type="text" inputmode="decimal" id="obs-monto-${r.id}" placeholder="Monto faltante"><input type="text" class="full" id="obs-nota-${r.id}" placeholder="Nota (opcional)">
+      <button type="button" class="btn-add full" style="min-height:36px" data-addobs="${r.id}">+ Agregar</button></div>
+    <p class="tasa-status">Total anotado en este cierre: <b>${f2(so.bs)} Bs | $${f2(so.usd)}</b></p></div>`;
+  return { tags, btn, panel };
+}
+function calcArq(id) {
+  const box = document.querySelector(`[data-arq-de="${id}"]`); if (!box) return null;
+  const sistema = {}, out = { bs: 0, usd: 0 };
+  box.querySelectorAll("[data-arq-sist]").forEach(inp => {
+    const a = inp.dataset.arqSist, m = inp.dataset.mon, el = box.querySelector(`[data-dif-de="${a}"]`), raw = inp.value.trim();
+    if (raw === "") { el.textContent = "—"; el.className = "arq-dif"; return; }
+    const sist = parseFloat(raw.replace(",", ".")) || 0, d = +((+inp.dataset.caja) - sist).toFixed(2);
+    sistema[a] = sist; m === "$" ? (out.usd += d) : (out.bs += d);
+    el.textContent = d === 0 ? "✔ 0" : (d < 0 ? "Falta " : "Sobra ") + fm(Math.abs(d), m);
+    el.className = "arq-dif " + (d < 0 ? "d-neg" : "d-pos");
+  });
+  const t = $("arq-tot-" + id);
+  if (t) t.innerHTML = `<span class="${out.bs < 0 ? "d-neg" : "d-pos"}">${f2(out.bs)} Bs</span> | <span class="${out.usd < 0 ? "d-neg" : "d-pos"}">$${f2(out.usd)}</span>`;
+  return { sistema, dif: { bs: +out.bs.toFixed(2), usd: +out.usd.toFixed(2) } };
+}
+async function guardarCierreAdmin(id, cambios) {
+  await updateDoc(doc(db, "cierres", id), cambios);
+  const r = hist.cierres.find(x => x.id === id); if (r) Object.assign(r, cambios);
+}
+
 /* Día del registro en formato AAAA-MM-DD, sin importar si se guardó como 6/12/2026 o 06/12/2026 */
 const diaISO = r => {
   const p = String(r.fecha || "").split(/[\/.-]/).map(x => parseInt(x, 10));
@@ -707,25 +804,54 @@ function dibujar() {
     return '<div class="falt-det" style="color:#566573;background:#fbfcfc;border-color:#e5e8e8"><b>Ventas Cashea:</b><br>' +
       l.map(it => esc(it.hora || "") + " — $" + f2(it.monto) + (it.tlf ? " · 📱 " + esc(it.tlf) : "")).join("<br>") + "</div>";
   };
-  const h1 = ci.map(r => `<div class="card"><div class="card-top"><span class="badge">${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${fFecha(r)} | Tasa: <b>${f2(r.tasa)}</b></span></div>
-    <div class="card-grid"><div><span>Punto:</span><b>${f2(r.punto)} Bs</b></div><div><span>Efectivo:</span><b>${f2(r.bs)} Bs</b></div><div><span>Transf.:</span><b>${f2(r.transf)} Bs</b></div><div><span>Biopago:</span><b>${f2(r.biopago)} Bs</b></div><div><span>Cashea:</span><b>$${f2(r.cashea)}</b></div><div><span>Zelle:</span><b>$${f2(r.zelle)}</b></div>${r.efUsd ? `<div><span>Efectivo $:</span><b>$${f2(r.efUsd)}</b></div>` : ""}${(r.fondoBs || r.fondoUsd) ? `<div><span>Fondo apertura:</span><b>${f2(r.fondoBs)} Bs | $${f2(r.fondoUsd)}</b></div>` : ""}<div><span>Faltante:</span><b style="color:#c0392b">${f2(r.faltBs || 0)} Bs | $${f2(r.faltUsd || 0)}</b></div></div>
-    ${detalleFalt(r)}
-    <div class="card-bottom"><div class="card-tot">${f2(r.totalBs)} Bs | $${f2(r.totalUsd)}</div><button type="button" class="btn-red" data-del="cierres" data-id="${r.id}">🗑️ Eliminar</button></div></div>`).join("");
+  const h1 = ci.map(r => { const aq = arqueoHTML(r); return `<div class="card"><div class="card-top"><span class="badge">${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${fFecha(r)} | Tasa: <b>${f2(r.tasa)}</b></span></div>
+    <div class="card-grid"><div><span>Punto:</span><b>${f2(r.punto)} Bs</b></div><div><span>Efectivo:</span><b>${f2(r.bs)} Bs</b></div><div><span>Transf.:</span><b>${f2(r.transf)} Bs</b></div><div><span>Biopago:</span><b>${f2(r.biopago)} Bs</b></div><div><span>Cashea:</span><b>$${f2(r.cashea)}</b></div><div><span>Zelle:</span><b>$${f2(r.zelle)}</b></div>${r.efUsd ? `<div><span>Efectivo $:</span><b>$${f2(r.efUsd)}</b></div>` : ""}${(r.fondoBs || r.fondoUsd) ? `${r.avancesBs ? `<div><span>Avances:</span><b>${f2(r.avancesBs)} Bs</b></div>` : ""}<div><span>Fondo apertura:</span><b>${f2(r.fondoBs)} Bs | $${f2(r.fondoUsd)}</b></div>` : ""}<div><span>Faltante:</span><b style="color:#c0392b">${f2(r.faltBs || 0)} Bs | $${f2(r.faltUsd || 0)}</b></div></div>
+    ${detalleFalt(r)}${r.avancesBs ? `<div class="falt-det" style="color:#566573;background:#fbfcfc;border-color:#e5e8e8"><b>Avances de efectivo:</b> ${f2(r.avancesBs)} Bs (${(r.avances || []).length})</div>` : ""}
+    <div>${aq.tags}</div>${aq.panel}
+    <div class="card-bottom"><div class="card-tot">${f2(r.totalBs)} Bs | $${f2(r.totalUsd)}</div><div style="display:flex;gap:6px">${aq.btn}<button type="button" class="btn-red" data-del="cierres" data-id="${r.id}">🗑️ Eliminar</button></div></div></div>`; }).join("");
   const h2 = ca.map(r => `<div class="card cas"><div class="card-top"><span class="badge">CASHEA • ${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${fFecha(r)} | Ventas: <b>${r.ventas}</b></span></div>
     <div class="card-grid"><div><span>Bruto:</span><b>$${f2(r.bruto)}</b></div><div><span>Comisión 4%:</span><b style="color:#c0392b">-$${f2(r.comision)}</b></div><div><span>Tasa:</span><b>${f2(r.tasa)} Bs</b></div><div><span>Neto Bs:</span><b>${f2(r.netoBs)} Bs</b></div></div>
     ${detalleCas(r)}
     <div class="card-bottom"><div class="card-tot">Neto: $${f2(r.neto)}</div><button type="button" class="btn-red" data-del="cashea" data-id="${r.id}">🗑️ Eliminar</button></div></div>`).join("");
   const h0 = ap.map(r => `<div class="card ape"><div class="card-top"><span class="badge">🔓 APERTURA • ${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${esc(r.fecha)}${r.hora ? " · " + esc(r.hora) : ""}${r.atrasado ? ' <b style="color:#e67e22">(cargada después)</b>' : ""}</span></div>
     <div class="card-bottom"><div class="card-tot">Fondo: ${f2(r.fondoBs)} Bs | $${f2(r.fondoUsd)}</div><button type="button" class="btn-red" data-del="cierres" data-id="${r.id}">🗑️ Eliminar</button></div></div>`).join("");
-  $("tarjetas").innerHTML = h0 + h1 + h2 || '<div class="vacio">No hay cierres de ese día' + (cajero ? " para " + esc(cajero) : "") + ' en esta pestaña.</div>';
+  let hAc = "";
+  if (cajero) { const t = sumObs(hist.cierres.filter(r => String(r.cajero || "").trim() === cajero).flatMap(r => r.observaciones || []));
+    if (t.bs || t.usd) hAc = `<div class="acum">📝 Faltante anotado a <b>${esc(cajero)}</b> (todas las fechas): <b>${f2(t.bs)} Bs | $${f2(t.usd)}</b></div>`; }
+  $("tarjetas").innerHTML = (h0 + h1 + h2 ? hAc + h0 + h1 + h2 : "") || '<div class="vacio">No hay cierres de ese día' + (cajero ? " para " + esc(cajero) : "") + ' en esta pestaña.</div>';
+  if (arqAbierto) calcArq(arqAbierto);
 }
+function dibujarYArq() { dibujar(); if (arqAbierto) calcArq(arqAbierto); }
 $("ht-caja").onclick = () => { histTipo = "caja"; dibujar(); };
 $("ht-cashea").onclick = () => { histTipo = "cashea"; dibujar(); };
 $("btn-hist-play").onclick = () => { if (!$("hist-fecha").value) $("hist-fecha").value = hoyISO(); dibujar(); };
 $("hist-fecha").onchange = () => dibujar();
 $("hist-fecha").oninput = () => dibujar();
 $("hist-cajero").onchange = () => dibujar();
+$("tarjetas").addEventListener("input", e => { const box = e.target.closest("[data-arq-de]"); if (box && e.target.dataset.arqSist) calcArq(box.dataset.arqDe); });
 $("tarjetas").onclick = async e => {
+  const qa = e.target.closest("[data-arq]");
+  if (qa) { arqAbierto = arqAbierto === qa.dataset.arq ? null : qa.dataset.arq; dibujarYArq(); return; }
+  const ga = e.target.closest("[data-guardar-arq]");
+  if (ga) { const id = ga.dataset.guardarArq, a = calcArq(id);
+    if (!a || !Object.keys(a.sistema).length) return alert("Escribe al menos un monto del sistema.");
+    ga.disabled = true; ga.innerText = "Guardando...";
+    try { await guardarCierreAdmin(id, { arqueo: { ...a, por: perfil.nombre, cuando: new Date().toLocaleString("es-VE") } }); alert("✅ Arqueo guardado."); }
+    catch (er) { alert("❌ No se pudo guardar el arqueo: " + er.message); }
+    dibujarYArq(); return; }
+  const ao = e.target.closest("[data-addobs]");
+  if (ao) { const id = ao.dataset.addobs, sel = $("obs-area-" + id), monto = parseFloat(($("obs-monto-" + id).value || "").replace(",", ".")) || 0;
+    if (monto <= 0) return alert("Escribe el monto faltante.");
+    const r = hist.cierres.find(x => x.id === id); if (!r) return;
+    const o = { area: sel.value, moneda: sel.selectedOptions[0].dataset.mon, monto, nota: $("obs-nota-" + id).value.trim(), cuando: new Date().toLocaleString("es-VE"), por: perfil.nombre };
+    try { await guardarCierreAdmin(id, { observaciones: [...(r.observaciones || []), o] }); }
+    catch (er) { return alert("❌ No se pudo guardar la observación: " + er.message); }
+    dibujarYArq(); return; }
+  const dob = e.target.closest("[data-delobs]");
+  if (dob) { const id = dob.dataset.id, r = hist.cierres.find(x => x.id === id); if (!r || !confirm("¿Quitar esta observación?")) return;
+    const l = [...(r.observaciones || [])]; l.splice(+dob.dataset.delobs, 1);
+    try { await guardarCierreAdmin(id, { observaciones: l }); } catch (er) { return alert("❌ " + er.message); }
+    dibujarYArq(); return; }
   const b = e.target.closest("[data-del]"); if (!b || !confirm("¿Seguro que deseas eliminar este registro permanentemente?")) return;
   try { await deleteDoc(doc(db, b.dataset.del, b.dataset.id)); } catch (er) { alert("Error: " + er.message); }
   cargarHist();
