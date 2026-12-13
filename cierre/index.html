@@ -706,7 +706,16 @@ async function cargarHist() {
   try {
     const [a, b] = await Promise.all([getDocs(query(collection(db, "cierres"), orderBy("creado", "desc"))), getDocs(query(collection(db, "cashea"), orderBy("creado", "desc")))]);
     const todos = a.docs.map(d => ({ id: d.id, ...d.data() }));
-    hist.cierres = todos.filter(r => r.tipo !== "apertura"); hist.aperturas = todos.filter(r => r.tipo === "apertura"); hist.cashea = b.docs.map(d => ({ id: d.id, ...d.data() }));
+    /* Arqueos y observaciones se guardan como registros aparte (tipo "arqueo" / "observacion") ligados al cierre */
+    const ms = r => (r.creado && r.creado.toMillis ? r.creado.toMillis() : 0);
+    const arqs = todos.filter(r => r.tipo === "arqueo"), obsDocs = todos.filter(r => r.tipo === "observacion").sort((x, y) => ms(x) - ms(y));
+    hist.cierres = todos.filter(r => !r.tipo); hist.aperturas = todos.filter(r => r.tipo === "apertura");
+    hist.cierres.forEach(c => {
+      const a = arqs.filter(x => x.cierreId === c.id).sort((x, y) => ms(y) - ms(x))[0];
+      if (a) c.arqueo = { sistema: a.sistema, dif: a.dif, por: a.por, cuando: a.cuando };
+      const o = obsDocs.filter(x => x.cierreId === c.id);
+      if (o.length) c.observaciones = o;
+    }); hist.cashea = b.docs.map(d => ({ id: d.id, ...d.data() }));
     if (!$("hist-fecha").value) $("hist-fecha").value = hoyISO();
     pintarCajerosHist();
     dibujar();
@@ -759,9 +768,11 @@ function calcArq(id) {
   if (t) t.innerHTML = `<span class="${out.bs < 0 ? "d-neg" : "d-pos"}">${f2(out.bs)} Bs</span> | <span class="${out.usd < 0 ? "d-neg" : "d-pos"}">$${f2(out.usd)}</span>`;
   return { sistema, dif: { bs: +out.bs.toFixed(2), usd: +out.usd.toFixed(2) } };
 }
-async function guardarCierreAdmin(id, cambios) {
-  await updateDoc(doc(db, "cierres", id), cambios);
-  const r = hist.cierres.find(x => x.id === id); if (r) Object.assign(r, cambios);
+/* Las reglas de Firebase no dejan modificar un cierre guardado: el arqueo y cada observación se crean como registros nuevos */
+async function crearLigado(r, tipo, datos) {
+  const base = { tipo, cierreId: r.id, fecha: r.fecha || "", caja: r.caja || "", cajero: r.cajero || "", uid: perfil.uid, por: perfil.nombre, cuando: new Date().toLocaleString("es-VE") };
+  const ref = await addDoc(collection(db, "cierres"), { ...base, ...datos, creado: serverTimestamp() });
+  return { id: ref.id, ...base, ...datos };
 }
 
 /* Día del registro en formato AAAA-MM-DD, sin importar si se guardó como 6/12/2026 o 06/12/2026 */
@@ -833,24 +844,25 @@ $("tarjetas").onclick = async e => {
   const qa = e.target.closest("[data-arq]");
   if (qa) { arqAbierto = arqAbierto === qa.dataset.arq ? null : qa.dataset.arq; dibujarYArq(); return; }
   const ga = e.target.closest("[data-guardar-arq]");
-  if (ga) { const id = ga.dataset.guardarArq, a = calcArq(id);
+  if (ga) { const id = ga.dataset.guardarArq, a = calcArq(id), r = hist.cierres.find(x => x.id === id);
+    if (!r) return;
     if (!a || !Object.keys(a.sistema).length) return alert("Escribe al menos un monto del sistema.");
     ga.disabled = true; ga.innerText = "Guardando...";
-    try { await guardarCierreAdmin(id, { arqueo: { ...a, por: perfil.nombre, cuando: new Date().toLocaleString("es-VE") } }); alert("✅ Arqueo guardado."); }
+    try { const n = await crearLigado(r, "arqueo", a); r.arqueo = { sistema: n.sistema, dif: n.dif, por: n.por, cuando: n.cuando }; alert("✅ Arqueo guardado."); }
     catch (er) { alert("❌ No se pudo guardar el arqueo: " + er.message); }
     dibujarYArq(); return; }
   const ao = e.target.closest("[data-addobs]");
   if (ao) { const id = ao.dataset.addobs, sel = $("obs-area-" + id), monto = parseFloat(($("obs-monto-" + id).value || "").replace(",", ".")) || 0;
     if (monto <= 0) return alert("Escribe el monto faltante.");
     const r = hist.cierres.find(x => x.id === id); if (!r) return;
-    const o = { area: sel.value, moneda: sel.selectedOptions[0].dataset.mon, monto, nota: $("obs-nota-" + id).value.trim(), cuando: new Date().toLocaleString("es-VE"), por: perfil.nombre };
-    try { await guardarCierreAdmin(id, { observaciones: [...(r.observaciones || []), o] }); }
+    const o = { area: sel.value, moneda: sel.selectedOptions[0].dataset.mon, monto, nota: $("obs-nota-" + id).value.trim() };
+    try { const n = await crearLigado(r, "observacion", o); r.observaciones = [...(r.observaciones || []), n]; }
     catch (er) { return alert("❌ No se pudo guardar la observación: " + er.message); }
     dibujarYArq(); return; }
   const dob = e.target.closest("[data-delobs]");
   if (dob) { const id = dob.dataset.id, r = hist.cierres.find(x => x.id === id); if (!r || !confirm("¿Quitar esta observación?")) return;
-    const l = [...(r.observaciones || [])]; l.splice(+dob.dataset.delobs, 1);
-    try { await guardarCierreAdmin(id, { observaciones: l }); } catch (er) { return alert("❌ " + er.message); }
+    const l = [...(r.observaciones || [])], [quitada] = l.splice(+dob.dataset.delobs, 1);
+    try { if (quitada && quitada.id) await deleteDoc(doc(db, "cierres", quitada.id)); r.observaciones = l; } catch (er) { return alert("❌ No se pudo quitar: " + er.message); }
     dibujarYArq(); return; }
   const b = e.target.closest("[data-del]"); if (!b || !confirm("¿Seguro que deseas eliminar este registro permanentemente?")) return;
   try { await deleteDoc(doc(db, b.dataset.del, b.dataset.id)); } catch (er) { alert("Error: " + er.message); }
