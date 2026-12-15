@@ -159,6 +159,8 @@ input[type=date],input[type=time]{min-width:0;max-width:100%;-webkit-appearance:
 .trab-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .trab-row>div{flex:1;min-width:0}.trab-row b{display:block}.trab-row small{color:var(--mut);font-size:12px}
 .trab-row .av{width:36px;height:36px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;flex:0 0 36px}
+.trab-btns{display:flex;flex-direction:column;gap:6px}
+.x-env{border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;border-radius:10px;padding:8px 10px;font-weight:800;font-size:13px}
 .x-baja{border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:10px;padding:8px 10px;font-weight:800;font-size:13px}
 .vinc-form{margin-top:12px;border:2px dashed var(--line);border-radius:14px;padding:12px}
 .vinc-form input[type=text]{width:100%;box-sizing:border-box}
@@ -1465,6 +1467,7 @@ function aplicarRemoto(d) {
   if (d.evPub) { S.evPub = d.evPub; cambio = true; }
   if (d.bajas) { S.bajas = d.bajas; cambio = true; }
   if (S.bajas && S.bajas.length) aplicarBajas(S.bajas);
+  if (S.pendP && !S.me && !S.owner && TEAM[S.pendP]) { S.me = S.pendP; S.pendP = null; view = { mode: 'worker', tab: 'check' }; cambio = true; }
   if (!cambio) return;
   save();
   avisosRemotos();
@@ -1542,20 +1545,49 @@ async function vincular() {
   n = n.split(' ').map(function(x){ return x.charAt(0).toUpperCase() + x.slice(1); }).join(' ');
   var base = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '') || 'trab', w = base;
   while (TEAM[w] || (S.bajas || []).includes(w) || (EQ_CFG && EQ_CFG[w])) w = base + Math.random().toString(36).slice(2, 5);
-  var c = { name: n, puesto: ($('vPue').value || '').trim(), horario: ($('vHor').value || '').trim(), color: view.vColor || COLORES_EQ[Object.keys(TEAM).length % COLORES_EQ.length], caja: !!$('vCaja').checked, nuevo: true, mision: '', rol: [], limites: [], checklist: [] };
+  var c = { name: n, puesto: ($('vPue').value || '').trim(), horario: ($('vHor').value || '').trim(), color: view.vColor || COLORES_EQ[Object.keys(TEAM).length % COLORES_EQ.length], caja: !!$('vCaja').checked, tlf: ($('vTlf').value || '').trim(), nuevo: true, mision: '', rol: [], limites: [], checklist: [] };
   TEAM[w] = Object.assign(nuevoTrab(n), c);
   EQ_CFG = EQ_CFG || {}; EQ_CFG[w] = c; S.eq = EQ_CFG; save();
   view.eqw = w; view.eqL = null; view.eqCheck = null; view.vinc = false; view.vColor = null; render();
   await publicar({ team: (function(){ var o = {}; o[w] = c; return o; })() });
   toast('✅ ' + n + ' ya está en el equipo. Ahora ármale su rol y su checklist.');
+  if (confirm('¿Le mandas la app a ' + n + ' por WhatsApp ahora?')) enviarApp(w);
+}
+/* Número de WhatsApp de Venezuela: 0414-1234567 → 584141234567 */
+function telWa(x) {
+  var d = String(x || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.indexOf('58') === 0 && d.length >= 12) return d;
+  if (d.charAt(0) === '0') d = d.slice(1);
+  return d.length === 10 ? '58' + d : d;
+}
+function linkApp(w) { return new URL('./?p=' + encodeURIComponent(w), location.href).href; }
+async function enviarApp(w) {
+  var t = TEAM[w]; if (!t) return;
+  var tel = telWa(t.tlf);
+  if (!tel) {
+    var x = prompt('Número de WhatsApp de ' + t.name + ' (ej: 0414-1234567):');
+    if (x === null) return;
+    tel = telWa(x);
+    if (tel.length < 11) return alert('Ese número no parece válido. Escríbelo así: 0414-1234567');
+    t.tlf = x.trim();
+    EQ_CFG = EQ_CFG || {}; EQ_CFG[w] = Object.assign({}, EQ_CFG[w] || {}, { tlf: t.tlf }); S.eq = EQ_CFG; save();
+    publicar({ team: (function(){ var o = {}; o[w] = { tlf: t.tlf }; return o; })() });
+  }
+  var msg = 'Hola ' + t.name + ' 👋 ¡Bienvenid@ al equipo de *' + STORE + '*!\n\n' +
+    'Esta es tu app del equipo (checklist, metas, precios y reuniones):\n' + linkApp(w) + '\n\n' +
+    '📲 *Para instalarla:*\n1. Abre el link en *Google Chrome*.\n2. Toca el menú ⋮ (arriba a la derecha) y elige *"Instalar app"* o *"Agregar a pantalla principal"*.\n3. Ábrela desde el ícono y toca *Permitir* cuando te pida las notificaciones.\n\n' +
+    '✅ La app ya entra con tu nombre y *se actualiza sola*: siempre vas a tener la última versión.';
+  window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(msg), '_blank');
 }
 function cardVincular() {
   var lista = Object.keys(TEAM).map(function(k){ var t = TEAM[k];
-    return '<div class="trab-row"><span class="av" style="background:' + t.color + '">' + esc(t.name[0]) + '</span><div><b>' + esc(t.name) + '</b><small>' + esc(t.puesto || 'Sin puesto') + (t.horario ? ' · ' + esc(t.horario) : '') + '</small></div><button type="button" class="x-baja" data-baja="' + k + '">Desvincular</button></div>'; }).join('')
+    return '<div class="trab-row"><span class="av" style="background:' + t.color + '">' + esc(t.name[0]) + '</span><div><b>' + esc(t.name) + '</b><small>' + esc(t.puesto || 'Sin puesto') + (t.horario ? ' · ' + esc(t.horario) : '') + '</small></div><div class="trab-btns"><button type="button" class="x-env" data-envapp="' + k + '">📲 Enviar app</button><button type="button" class="x-baja" data-baja="' + k + '">Desvincular</button></div></div>'; }).join('')
     || '<p class="mut">No hay trabajadores en el equipo.</p>';
   var col = view.vColor || COLORES_EQ[Object.keys(TEAM).length % COLORES_EQ.length];
   var form = view.vinc ? '<div class="vinc-form"><label class="mut">👤 Nombre</label><input type="text" id="vNom" placeholder="Ej: María">' +
     '<div class="dos"><div><label class="mut">💼 Puesto</label><input type="text" id="vPue" placeholder="Ej: Cajera"></div><div><label class="mut">🕒 Horario</label><input type="text" id="vHor" placeholder="Ej: 8:00 am – 5:00 pm"></div></div>' +
+    '<label class="mut">📱 WhatsApp (para mandarle la app)</label><input type="text" id="vTlf" inputmode="tel" placeholder="Ej: 0414-1234567">' +
     '<label class="mut">🎨 Color</label><div class="colores">' + COLORES_EQ.map(function(c){ return '<button type="button" data-vcolor="' + c + '" class="' + (c === col ? 'on' : '') + '" style="background:' + c + '"></button>'; }).join('') + '</div>' +
     '<label class="chk-caja"><input type="checkbox" id="vCaja"> Usa la caja (ve la pestaña 📘 Facturar)</label>' +
     '<button type="button" class="btn pri" id="vOk">✅ Vincular al equipo</button><button type="button" class="btn ghost" id="vNo">Cancelar</button></div>'
@@ -1563,8 +1595,9 @@ function cardVincular() {
   return '<div class="card"><h2>👥 Trabajadores del equipo</h2><p class="mut">Desvincula a quien ya no trabaja aquí y vincula a los nuevos. Al nuevo le armas su rol y su checklist abajo.</p>' + lista + form + '</div>';
 }
 document.addEventListener('click', function(e){
-  var b = e.target.closest('[data-baja],[data-vcolor],#vAbrir,#vNo,#vOk');
+  var b = e.target.closest('[data-baja],[data-envapp],[data-vcolor],#vAbrir,#vNo,#vOk');
   if (!b || view.mode !== 'owner') return;
+  if (b.dataset.envapp) { enviarApp(b.dataset.envapp); return; }
   if (b.dataset.baja) { desvincular(b.dataset.baja); return; }
   if (b.dataset.vcolor) { view.vColor = b.dataset.vcolor; document.querySelectorAll('[data-vcolor]').forEach(function(x){ x.classList.toggle('on', x === b); }); return; }
   if (b.id === 'vAbrir') { view.vinc = true; render(); setTimeout(function(){ var i = $('vNom'); if (i) i.focus(); }, 50); return; }
@@ -2156,10 +2189,11 @@ document.addEventListener('input', e => {
   if (alArrancar) { view = S.owner ? { mode: 'owner', tab: 'equipo' } : (S.me && TEAM[S.me] ? { mode: 'worker', tab: 'check' } : { mode: null, tab: 'check' }); render(); }
 }
 // Enlace directo por trabajador: .../equipo/?p=osmary
-(function () { try { const q = new URLSearchParams(location.search).get('p'); if (q && TEAM[q.toLowerCase()]) { S.me = q.toLowerCase(); save(); } } catch (e) {} })();
+(function () { try { const q = new URLSearchParams(location.search).get('p'); if (q) { const k = q.toLowerCase(); if (TEAM[k]) { S.me = k; S.pendP = null; } else if (!S.me) S.pendP = k; save(); } } catch (e) {} })();
 window.addEventListener('hashchange', () => manejarEnlace(false));
 if (S.eq) { EQ_CFG = S.eq; aplicarEquipo(S.eq); }
 if (S.bajas && S.bajas.length) aplicarBajas(S.bajas);
+if (S.pendP && !S.me && TEAM[S.pendP]) { S.me = S.pendP; S.pendP = null; save(); }
 manejarEnlace(true);
 actAbrio();
 if ('Notification' in window && Notification.permission === 'granted') swListo();
