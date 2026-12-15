@@ -1405,9 +1405,14 @@ var PUB_COLA = 'toneco_pub_cola';
 var ULTIMO_ERR = '';
 function colaPub() { try { return JSON.parse(localStorage.getItem(PUB_COLA) || '[]'); } catch (e) { return []; } }
 function guardarColaPub(L) { try { localStorage.setItem(PUB_COLA, JSON.stringify(L)); } catch (e) {} }
+/* Renueva el pase de Firebase del dueño (por si quedó viejo y no trae el correo confirmado) */
+async function tokenFresco() {
+  try { var u = FB_AUTH && FB_AUTH.currentUser; if (u && !u.isAnonymous) { await u.reload().catch(function(){}); await u.getIdToken(true); } } catch (e) {}
+}
 async function publicar(parcial) {
   try {
     var db = await fbIniciar();
+    await tokenFresco();
     await db.doc(EQ_DOC).set(Object.assign({}, parcial, { t: firebase.firestore.FieldValue.serverTimestamp(), dev: miDev() }), { merge: true });
     ULTIMO_ERR = '';
     toast('✅ Guardado para todos');
@@ -1425,6 +1430,7 @@ async function reintentarPub() {
   var quedan = [], subio = 0;
   try {
     var db = await fbIniciar();
+    await tokenFresco();
     for (var i = 0; i < L.length; i++) {
       /* la lista de bajas vieja ahora va dentro de "team" */
       var it = L[i];
@@ -1442,7 +1448,20 @@ async function probarNube() {
   var out = [];
   try {
     var db = await fbIniciar();
-    out.push('✅ Conectó con Firebase (sesión anónima OK)');
+    out.push('✅ Conectó con Firebase');
+    try {
+      var u = FB_AUTH && FB_AUTH.currentUser;
+      if (!u) out.push('❌ Sin sesión');
+      else if (u.isAnonymous) out.push('⚠️ Sesión de TRABAJADOR (anónima), no de dueño. Cierra sesión y entra con tu correo y clave.');
+      else {
+        await u.reload().catch(function(){});
+        var tk = await u.getIdTokenResult(true), cl = tk.claims || {};
+        out.push('👤 Cuenta: ' + (u.email || '(sin correo)'));
+        out.push((u.emailVerified ? '✅' : '❌') + ' Correo confirmado en la cuenta: ' + (u.emailVerified ? 'sí' : 'NO'));
+        out.push((cl.email_verified === true ? '✅' : '❌') + ' Firebase lo ve confirmado: ' + (cl.email_verified === true ? 'sí' : 'NO') + ' · correo que ve: ' + (cl.email || '(ninguno)'));
+        out.push('Forma de entrar: ' + ((cl.firebase && cl.firebase.sign_in_provider) || '?'));
+      }
+    } catch (eA) { out.push('❌ Al revisar la cuenta: ' + ((eA && (eA.code || eA.message)) || 'error')); }
     try {
       await db.doc(EQ_DOC).set({ prueba: Date.now(), dev: miDev() }, { merge: true });
       out.push('✅ Puede ESCRIBIR en ' + EQ_DOC);
@@ -1692,7 +1711,7 @@ async function salirDueno() {
 }
 function cuentaCard() {
   const u = FB_AUTH && FB_AUTH.currentUser;
-  return `<div class="card"><h2>🔐 Seguridad del panel</h2><p class="mut">Sesión abierta con <b>${esc((u && u.email) || CORREO_DUENO)}</b>. Solo esta cuenta puede cambiar el equipo, las metas, las observaciones y las reuniones. Los trabajadores solo pueden ver y avisar que leyeron.</p><button class="btn ghost" id="lgOut">🚪 Cerrar sesión en este teléfono</button></div>`;
+  return `<div class="card"><h2>🔐 Seguridad del panel</h2><p class="mut">${u && !u.isAnonymous ? 'Sesión abierta con <b>' + esc(u.email || '') + '</b>.' : '<b style="color:#dc2626">⚠️ Este teléfono no tiene abierta la sesión del dueño. Cierra sesión y entra con tu correo y clave.</b>'} Solo esta cuenta puede cambiar el equipo, las metas, las observaciones y las reuniones. Los trabajadores solo pueden ver y avisar que leyeron.</p><button class="btn ghost" id="lgOut">🚪 Cerrar sesión en este teléfono</button></div>`;
 }
 
 /* =====================================================================
