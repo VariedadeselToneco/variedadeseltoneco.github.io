@@ -156,6 +156,16 @@ label.mut{display:block;margin:12px 0 6px;font-weight:700;font-size:13px}
 input[type=date],input[type=time]{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;min-height:50px}
 .av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:18px;flex:none}
 .av.big{width:56px;height:56px;font-size:24px;box-shadow:0 6px 16px rgba(15,23,42,.18)}
+.trab-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.trab-row>div{flex:1;min-width:0}.trab-row b{display:block}.trab-row small{color:var(--mut);font-size:12px}
+.trab-row .av{width:36px;height:36px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;flex:0 0 36px}
+.x-baja{border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:10px;padding:8px 10px;font-weight:800;font-size:13px}
+.vinc-form{margin-top:12px;border:2px dashed var(--line);border-radius:14px;padding:12px}
+.vinc-form input[type=text]{width:100%;box-sizing:border-box}
+.colores{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.colores button{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.colores button.on{box-shadow:0 0 0 3px var(--navy)}
+.chk-caja{display:flex;gap:8px;align-items:center;font-weight:700;font-size:14px;margin:4px 0}
 .eq-pick{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
 .eq-pick button{flex:1;min-width:92px;display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid var(--line);background:#fff;border-radius:16px;padding:12px 6px;font-weight:800;font-size:15px;transition:all .15s}
 .eq-pick button small{font-size:11px;color:var(--mut);font-weight:600;text-align:center;line-height:1.2}
@@ -1453,6 +1463,8 @@ function aplicarRemoto(d) {
   if (d.metas) { S.metasX = d.metas; cambio = true; }
   if (d.obs) { S.obs = d.obs; cambio = true; }
   if (d.evPub) { S.evPub = d.evPub; cambio = true; }
+  if (d.bajas) { S.bajas = d.bajas; cambio = true; }
+  if (S.bajas && S.bajas.length) aplicarBajas(S.bajas);
   if (!cambio) return;
   save();
   avisosRemotos();
@@ -1477,8 +1489,88 @@ function checkTexto(t){
 }
 function aplicarEquipo(cfg){
   if (!cfg) return;
-  Object.keys(cfg).forEach(function(w){ if (TEAM[w]) Object.assign(TEAM[w], cfg[w]); });
+  Object.keys(cfg).forEach(function(w){
+    var c = cfg[w]; if (!c || typeof c !== 'object') return;
+    if (TEAM[w]) Object.assign(TEAM[w], c);
+    else if (c.name && !(S.bajas || []).includes(w)) TEAM[w] = Object.assign(nuevoTrab(c.name), c);
+  });
 }
+/* ===== Vincular / desvincular trabajadores ===== */
+var COLORES_EQ = ['#2563eb', '#db2777', '#ea580c', '#16a34a', '#7c3aed', '#0891b2', '#ca8a04', '#dc2626'];
+function nuevoTrab(n) {
+  return { name: n, horario: '', puesto: '', color: COLORES_EQ[5], recordatorios: ['08:00', '13:00', '17:15'], insistir: ['18:00', '19:00', '20:00'],
+    mision: '', rol: [], limites: [], metas: [], checklist: [] };
+}
+/* Borra de este teléfono todo lo del trabajador desvinculado */
+function borrarLocal(w) {
+  var pre = w + '|';
+  ['day', 'autoRol'].forEach(function(k){ var o = S[k] || {}; Object.keys(o).forEach(function(x){ if (x.indexOf(pre) === 0) delete o[x]; }); });
+  ['obs', 'evPub', 'metasX', 'vistos', 'act', 'animo'].forEach(function(k){ if (S[k] && typeof S[k] === 'object') delete S[k][w]; });
+  if (Array.isArray(S.reps)) S.reps = S.reps.filter(function(r){ return r.w !== w; });
+  if (Array.isArray(S.evals)) S.evals = S.evals.filter(function(r){ return r.w !== w; });
+  if (EQ_CFG) delete EQ_CFG[w];
+  if (S.eq) delete S.eq[w];
+}
+function aplicarBajas(L) {
+  (L || []).forEach(function(w){ if (TEAM[w]) delete TEAM[w]; borrarLocal(w); });
+  if (S.me && !TEAM[S.me]) { S.me = null; if (view && view.mode === 'worker') view = { mode: null, tab: 'check' }; }
+  if (view && view.eqw && !TEAM[view.eqw]) { view.eqw = null; view.eqL = null; view.eqCheck = null; }
+  if (view && view.ew && !TEAM[view.ew]) view.ew = null;
+  save();
+}
+async function desvincular(w) {
+  var t = TEAM[w]; if (!t) return;
+  if (!confirm('¿Desvincular a ' + t.name + ' del equipo?\n\nSe borra TODO lo suyo: checklist, reportes, evaluaciones, observaciones y metas. Su teléfono queda fuera. No se puede deshacer.')) return;
+  var x = prompt('Para confirmar, escribe el nombre: ' + t.name);
+  if (x === null) return;
+  if (x.trim().toLowerCase() !== t.name.trim().toLowerCase()) return alert('El nombre no coincide. No se borró nada.');
+  S.bajas = (S.bajas || []).filter(function(k){ return k !== w; }).concat([w]);
+  aplicarBajas([w]); render();
+  await publicar({ bajas: S.bajas });
+  /* Limpia sus datos en la nube (si falla, igual queda fuera por la lista de bajas) */
+  try {
+    var db = await fbIniciar(), del = firebase.firestore.FieldValue.delete(), o = {};
+    ['team', 'metas', 'obs', 'evPub', 'act'].forEach(function(k){ o[k] = {}; o[k][w] = del; });
+    await db.doc(EQ_DOC).set(o, { merge: true });
+  } catch (e) {}
+  toast('✅ ' + t.name + ' ya no está en el equipo');
+}
+async function vincular() {
+  var n = ($('vNom').value || '').trim().replace(/\s+/g, ' ');
+  if (!n) return alert('Escribe el nombre del trabajador.');
+  if (Object.keys(TEAM).some(function(k){ return TEAM[k].name.trim().toLowerCase() === n.toLowerCase(); })) return alert('Ya hay alguien con ese nombre en el equipo.');
+  n = n.split(' ').map(function(x){ return x.charAt(0).toUpperCase() + x.slice(1); }).join(' ');
+  var base = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '') || 'trab', w = base;
+  while (TEAM[w] || (S.bajas || []).includes(w) || (EQ_CFG && EQ_CFG[w])) w = base + Math.random().toString(36).slice(2, 5);
+  var c = { name: n, puesto: ($('vPue').value || '').trim(), horario: ($('vHor').value || '').trim(), color: view.vColor || COLORES_EQ[Object.keys(TEAM).length % COLORES_EQ.length], caja: !!$('vCaja').checked, nuevo: true, mision: '', rol: [], limites: [], checklist: [] };
+  TEAM[w] = Object.assign(nuevoTrab(n), c);
+  EQ_CFG = EQ_CFG || {}; EQ_CFG[w] = c; S.eq = EQ_CFG; save();
+  view.eqw = w; view.eqL = null; view.eqCheck = null; view.vinc = false; view.vColor = null; render();
+  await publicar({ team: (function(){ var o = {}; o[w] = c; return o; })() });
+  toast('✅ ' + n + ' ya está en el equipo. Ahora ármale su rol y su checklist.');
+}
+function cardVincular() {
+  var lista = Object.keys(TEAM).map(function(k){ var t = TEAM[k];
+    return '<div class="trab-row"><span class="av" style="background:' + t.color + '">' + esc(t.name[0]) + '</span><div><b>' + esc(t.name) + '</b><small>' + esc(t.puesto || 'Sin puesto') + (t.horario ? ' · ' + esc(t.horario) : '') + '</small></div><button type="button" class="x-baja" data-baja="' + k + '">Desvincular</button></div>'; }).join('')
+    || '<p class="mut">No hay trabajadores en el equipo.</p>';
+  var col = view.vColor || COLORES_EQ[Object.keys(TEAM).length % COLORES_EQ.length];
+  var form = view.vinc ? '<div class="vinc-form"><label class="mut">👤 Nombre</label><input type="text" id="vNom" placeholder="Ej: María">' +
+    '<div class="dos"><div><label class="mut">💼 Puesto</label><input type="text" id="vPue" placeholder="Ej: Cajera"></div><div><label class="mut">🕒 Horario</label><input type="text" id="vHor" placeholder="Ej: 8:00 am – 5:00 pm"></div></div>' +
+    '<label class="mut">🎨 Color</label><div class="colores">' + COLORES_EQ.map(function(c){ return '<button type="button" data-vcolor="' + c + '" class="' + (c === col ? 'on' : '') + '" style="background:' + c + '"></button>'; }).join('') + '</div>' +
+    '<label class="chk-caja"><input type="checkbox" id="vCaja"> Usa la caja (ve la pestaña 📘 Facturar)</label>' +
+    '<button type="button" class="btn pri" id="vOk">✅ Vincular al equipo</button><button type="button" class="btn ghost" id="vNo">Cancelar</button></div>'
+    : '<button type="button" class="btn gold" id="vAbrir">＋ Vincular trabajador nuevo</button>';
+  return '<div class="card"><h2>👥 Trabajadores del equipo</h2><p class="mut">Desvincula a quien ya no trabaja aquí y vincula a los nuevos. Al nuevo le armas su rol y su checklist abajo.</p>' + lista + form + '</div>';
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest('[data-baja],[data-vcolor],#vAbrir,#vNo,#vOk');
+  if (!b || view.mode !== 'owner') return;
+  if (b.dataset.baja) { desvincular(b.dataset.baja); return; }
+  if (b.dataset.vcolor) { view.vColor = b.dataset.vcolor; document.querySelectorAll('[data-vcolor]').forEach(function(x){ x.classList.toggle('on', x === b); }); return; }
+  if (b.id === 'vAbrir') { view.vinc = true; render(); setTimeout(function(){ var i = $('vNom'); if (i) i.focus(); }, 50); return; }
+  if (b.id === 'vNo') { view.vinc = false; view.vColor = null; render(); return; }
+  if (b.id === 'vOk') { vincular(); return; }
+});
 function eqCheckState(){
   var w = view.eqw || Object.keys(TEAM)[0];
   if (!view.eqCheck || view.eqCheckFor !== w) {
@@ -1753,9 +1845,11 @@ function eqListas(w) {
   return view.eqL;
 }
 function ownerEquipo() {
-  const w = view.eqw || Object.keys(TEAM)[0], t = TEAM[w], chk = eqCheckState(), L = eqListas(w);
+  if (!Object.keys(TEAM).length) return cardVincular() + cuentaCard();
+  const w = view.eqw && TEAM[view.eqw] ? view.eqw : Object.keys(TEAM)[0]; view.eqw = w;
+  const t = TEAM[w], chk = eqCheckState(), L = eqListas(w);
   const lista = (k, ico, ph) => `<div class="lst-ed ${k}">${L[k].map((x, i) => `<div class="li-ed"><span class="ico">${ico}</span><textarea rows="1" data-l="${k}-${i}" placeholder="${ph}">${esc(x)}</textarea><button type="button" class="x" data-ldel="${k}-${i}" title="Quitar">✕</button></div>`).join('')}<button type="button" class="add-ed" data-ladd="${k}">＋ Agregar</button></div>`;
-  let h = `<div class="card"><h2>⚙️ Editar equipo</h2><div class="eq-pick">${Object.keys(TEAM).map(k => `<button data-eqw="${k}" class="${w === k ? 'on' : ''}"><span class="av" style="background:${TEAM[k].color}">${esc(TEAM[k].name[0])}</span>${esc(TEAM[k].name)}<small>${esc(TEAM[k].puesto || '')}</small></button>`).join('')}</div></div>
+  let h = cardVincular() + `<div class="card"><h2>⚙️ Editar equipo</h2><div class="eq-pick">${Object.keys(TEAM).map(k => `<button data-eqw="${k}" class="${w === k ? 'on' : ''}"><span class="av" style="background:${TEAM[k].color}">${esc(TEAM[k].name[0])}</span>${esc(TEAM[k].name)}<small>${esc(TEAM[k].puesto || '')}</small></button>`).join('')}</div></div>
   <div class="card perfil-ed"><div class="pf-head"><span class="av big" style="background:${t.color}">${esc(t.name[0])}</span><div><b>${esc(t.name)}</b><span class="mut">Así lo ve en su pestaña 👤 Mi rol</span></div></div>
     <div class="dos"><div><label class="mut">💼 Puesto</label><input type="text" id="eqPuesto" value="${esc(t.puesto || '')}"></div><div><label class="mut">🕒 Horario</label><input type="text" id="eqHorario" value="${esc(t.horario || '')}"></div></div>
     <label class="mut">🎯 Misión</label><textarea id="eqMision" rows="3">${esc(t.mision || '')}</textarea></div>
@@ -1785,7 +1879,7 @@ async function guardarEquipo() {
   t.limites = L.lim.map(x => x.trim()).filter(Boolean);
   t.checklist = JSON.parse(JSON.stringify(view.eqCheck || t.checklist));
   EQ_CFG = EQ_CFG || {};
-  EQ_CFG[w] = { puesto: t.puesto, horario: t.horario, mision: t.mision, rol: t.rol, limites: t.limites, checklist: t.checklist };
+  EQ_CFG[w] = Object.assign({}, EQ_CFG[w] || {}, { puesto: t.puesto, horario: t.horario, mision: t.mision, rol: t.rol, limites: t.limites, checklist: t.checklist });
   S.eq = EQ_CFG; save();
   view.eqL = null;
   const ok = await publicar({ team: EQ_CFG });
@@ -2065,6 +2159,7 @@ document.addEventListener('input', e => {
 (function () { try { const q = new URLSearchParams(location.search).get('p'); if (q && TEAM[q.toLowerCase()]) { S.me = q.toLowerCase(); save(); } } catch (e) {} })();
 window.addEventListener('hashchange', () => manejarEnlace(false));
 if (S.eq) { EQ_CFG = S.eq; aplicarEquipo(S.eq); }
+if (S.bajas && S.bajas.length) aplicarBajas(S.bajas);
 manejarEnlace(true);
 actAbrio();
 if ('Notification' in window && Notification.permission === 'granted') swListo();
