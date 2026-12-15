@@ -981,6 +981,7 @@ async function fbIniciar() {
     const yaUser = await new Promise(ok => { const u = app.auth().onAuthStateChanged(x => { u(); ok(x); }); });
     if (!yaUser) await Promise.race([app.auth().signInAnonymously(), new Promise((_, no) => setTimeout(() => no(new Error('tiempo agotado')), 15000))]);
     FB_AUTH = app.auth(); revisarDueno();
+    FB_AUTH.onAuthStateChanged(() => { try { revisarDueno(); } catch (e) {} });
     FB_EST = 'conectada'; setTimeout(() => { colaHabladoresPush().catch(() => {}); }, 0);
     db.doc('listas/' + LISTA_ID).onSnapshot(sn => {
       if (!sn.exists) { LP_ERR = 'La lista todavía no ha llegado. ' + OWNER.name + ' debe abrir GOA en la PC para publicarla.'; if (view.tab === 'precios') pintarLista(); return; }
@@ -1692,13 +1693,12 @@ async function loginDueno() {
   err.textContent = 'Entrando…';
   try {
     await fbIniciar();
-    const anon = FB_AUTH.currentUser && FB_AUTH.currentUser.isAnonymous ? FB_AUTH.currentUser : null;
     const r = await FB_AUTH.signInWithEmailAndPassword(mail, pass);
     await r.user.reload();
     if (!esCuentaDueno(FB_AUTH.currentUser)) { await FB_AUTH.signOut(); err.textContent = 'Esa cuenta no es la del dueño.'; return; }
-    if (anon) anon.delete().catch(() => {});
     if ($('lgModal')) $('lgModal').hidden = true; S.owner = true; S.pin = null; save();
     view = { mode: 'owner', tab: 'reps' }; render(); toast('✅ Bienvenido, ' + OWNER.name);
+    setTimeout(() => { reintentarPub().catch(() => {}); }, 300);
   } catch (e) {
     const c = String((e && e.code) || '');
     err.textContent = /wrong-password|invalid-credential|invalid-login/.test(c) ? 'Clave incorrecta' : /too-many/.test(c) ? 'Muchos intentos. Espera unos minutos.' : /network/.test(c) ? 'Sin internet' : 'No se pudo entrar (' + c + ')';
