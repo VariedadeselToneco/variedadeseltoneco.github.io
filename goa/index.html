@@ -5035,5 +5035,96 @@ document.head.appendChild(st);
 try{habPendPintar()}catch(e){}
 })();
 </script>
+<script>/* GOA · Impresora fiscal The Factory HKA (protocolo directo por Web Serial)
+   - Apagada por defecto. Se activa por equipo en Ajustes (se guarda en este navegador, no en la nube).
+   - Al terminar una venta (F9) manda la factura a la impresora y guarda el número y serial que ella devuelve.
+   - Sin IGTF en la impresora (el negocio no es contribuyente especial): pagos con medios 01-19. */
+(function(){
+var STX=2,ETX=3,ENQ=5,ACK=6,NAK=0x15;
+var CFG_KEY='goa_fiscal_cfg';
+var MEDIOS_DEF={'Efectivo Bs':'01','Efectivo $':'02','Tarjeta de Débito':'13','Tarjeta de Crédito':'14','Biopago':'15','Pago móvil':'16','Transferencia Bs':'17','Transferencia Zelle $':'18','__credito':'19'};
+function cfg(){var c={};try{c=JSON.parse(localStorage.getItem(CFG_KEY)||'{}')||{}}catch(e){}c.medios=Object.assign({},MEDIOS_DEF,c.medios||{});return c}
+function guardarCfg(c){try{localStorage.setItem(CFG_KEY,JSON.stringify(c))}catch(e){}}
+var F={port:null,buf:[],reader:null,cola:Promise.resolve(),log:[]};
+window.GOAFiscal=F;
+function L(t){F.log.push(new Date().toLocaleTimeString()+' '+t);if(F.log.length>400)F.log.shift();var el=document.getElementById('fsLog');if(el){el.textContent=F.log.slice(-80).join('\n');el.scrollTop=el.scrollHeight}}
+function hex(a){return Array.from(a).map(function(b){return b.toString(16).padStart(2,'0').toUpperCase()}).join(' ')}
+function ascii(t){return String(t==null?'':t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\x20-\x7E]/g,'').trim()}
+function trama(d){var a=[];for(var i=0;i<d.length;i++)a.push(d.charCodeAt(i)&255);var l=ETX;a.forEach(function(b){l^=b});return new Uint8Array([STX].concat(a,[ETX,l]))}
+function pad(n,len){n=Math.round(Math.abs(n));var s=String(n);while(s.length<len)s='0'+s;return s.slice(-len)}
+function r2(x){return Math.round((+x||0)*100)/100}
+function esperar(cond,ms){return new Promise(function(res){var t0=Date.now();(function m(){var r=cond();if(r!==undefined)return res(r);if(Date.now()-t0>ms)return res(null);setTimeout(m,30)})()})}
+function enCola(fn){var p=F.cola.then(fn,fn);F.cola=p.catch(function(){});return p}
+async function leerBucle(){var p=F.port;while(p&&p.readable&&F.port===p){F.reader=p.readable.getReader();try{while(true){var r=await F.reader.read();if(r.done)break;if(r.value&&r.value.length)F.buf.push.apply(F.buf,r.value)}}catch(e){L('Lectura: '+e.message)}finally{try{F.reader.releaseLock()}catch(e){}F.reader=null}if(!F.port)break}}
+async function escribir(bytes){var w=F.port.writable.getWriter();try{await w.write(bytes)}finally{w.releaseLock()}}
+async function abrir(p){var c=cfg();await p.open({baudRate:9600,dataBits:8,parity:'even',stopBits:1,flowControl:c.rtscts?'hardware':'none'});try{await p.setSignals({dataTerminalReady:true,requestToSend:true})}catch(e){}F.port=p;F.buf=[];leerBucle();L('Puerto abierto');pintar()}
+F.conectar=async function(){if(!('serial' in navigator)){toast('Este navegador no puede conectar la impresora. Usa Chrome o Edge en computadora.');return}var p;try{p=await navigator.serial.requestPort()}catch(e){return}if(F.port){await F.desconectar()}try{await abrir(p);var ps=await navigator.serial.getPorts();var c=cfg();c.puerto=ps.indexOf(p);guardarCfg(c);toast('Impresora fiscal conectada')}catch(e){toast('No se pudo abrir el puerto: '+e.message);L('Error al abrir: '+e.message)}};
+F.desconectar=async function(){var p=F.port;F.port=null;try{if(F.reader)await F.reader.cancel()}catch(e){}try{if(p)await p.close()}catch(e){}L('Puerto cerrado');pintar()};
+async function autoConectar(){var c=cfg();if(!c.activa||!('serial' in navigator)||F.port)return;try{var ps=await navigator.serial.getPorts();var p=ps[c.puerto>=0?c.puerto:0]||ps[0];if(p)await abrir(p)}catch(e){L('No se pudo reconectar: '+e.message)}}
+F.estado=function(){return enCola(async function(){if(!F.port)return null;F.buf=[];await escribir(new Uint8Array([ENQ]));var r=await esperar(function(){var i=F.buf.indexOf(STX);return i<0||F.buf.length<i+5?undefined:F.buf.slice(i,i+5)},3000);if(!r){L('Sin respuesta al ENQ');return null}L('Estado 0x'+r[1].toString(16)+' error 0x'+r[2].toString(16));return {s1:r[1],s2:r[2]}})};
+async function cmd(d,ms){F.buf=[];await escribir(trama(d));var r=await esperar(function(){var i=F.buf.findIndex(function(b){return b===ACK||b===NAK});return i<0?undefined:F.buf[i]},ms||8000);L('→ '+d+'  '+(r===ACK?'ACK':r===NAK?'NAK':'sin respuesta'));return r===ACK?'ACK':r===NAK?'NAK':null}
+async function lectura(d){F.buf=[];await escribir(trama(d));var r=await esperar(function(){var i=F.buf.indexOf(STX),j=F.buf.indexOf(ETX,i+1);return i<0||j<0||F.buf.length<j+2?undefined:F.buf.slice(i+1,j)},5000);try{await escribir(new Uint8Array([ACK]))}catch(e){}if(!r){L('Sin respuesta a '+d);return null}var t=String.fromCharCode.apply(null,r);L('← '+d+' ('+t.length+' caracteres)');return t}
+F.comando=function(d){return enCola(function(){return cmd(d)})};
+F.s1=function(){return enCola(async function(){var t=await lectura('S1');if(!t)return null;var largo=t.length>=110;return {factura:t.substr(21,8),notaCredito:largo?t.substr(47,8):t.substr(88,8),serial:(largo?t.substr(92,10):t.substr(66,10)).trim(),rif:(largo?t.substr(81,11):t.substr(55,11)).trim(),bruto:t}})};
+function medioDe(metodo){var c=cfg();return (c.medios[metodo]||'01').padStart(2,'0').slice(-2)}
+function comandosVenta(v){var tasa=+v.tasaUsada||+ajustes.tasa||0,redondea=ajustes.redondearBs!==false,out=[];
+ var doc=(v.cliente&&v.cliente.documento)||'',nom=(v.cliente&&v.cliente.nombre)||'';
+ if(doc&&doc!=='V-00000000'){out.push(['iR*'+ascii(doc).slice(0,20),'RIF/C.I. del cliente']);if(nom)out.push(['iS*'+ascii(nom).slice(0,40),'Razón social'])}
+ (v.items||[]).forEach(function(it){var bs=(+it.precio||0)*tasa;bs=redondea?Math.round(bs):r2(bs);var q=+it.cantidad||0;out.push([(it.iva?'!':' ')+pad(bs*100,10)+pad(q*1000,8)+ascii(it.nombre||it.baseNombre||'Producto').slice(0,40),(it.nombre||'Producto')])});
+ if((+v.descuento||0)>0.0001){out.push(['3','Subtotal']);out.push(['q-'+pad(r2(v.descuento*tasa)*100,9),'Descuento'])}
+ var pg=(v.pagos||[]).map(function(p){var bs=p.moneda==='USD'?(+p.equivalenteUSD||+p.monto||0)*tasa:(+p.monto||0);return {medio:medioDe(p.metodo),bs:r2(bs),txt:p.metodo}}).filter(function(p){return p.bs>0});
+ if((+v.saldo||0)>0.005)pg.push({medio:medioDe('__credito'),bs:r2(v.saldo*tasa),txt:'Saldo a crédito'});
+ if(!pg.length)pg.push({medio:medioDe('Efectivo Bs'),bs:0,txt:'Efectivo'});
+ pg.forEach(function(p,i){if(i<pg.length-1)out.push(['2'+p.medio+pad(p.bs*100,12),'Pago parcial: '+p.txt]);else out.push(['1'+p.medio,'Pago y cierre: '+p.txt])});
+ return out}
+F.comandosVenta=comandosVenta;
+F.imprimirVenta=function(v){return enCola(async function(){
+ if(!F.port){v.fiscalPendiente=true;toast('⚠️ La impresora fiscal no está conectada. La venta quedó pendiente de imprimir.');return false}
+ toast('🧾 Imprimiendo factura fiscal…');L('— Venta '+(v.numero||v.id));
+ var e=await (async function(){F.buf=[];await escribir(new Uint8Array([ENQ]));var r=await esperar(function(){var i=F.buf.indexOf(STX);return i<0||F.buf.length<i+5?undefined:F.buf.slice(i,i+5)},3000);return r?{s1:r[1],s2:r[2]}:null})();
+ if(!e){v.fiscalPendiente=true;guardar(v);toast('⚠️ La impresora fiscal no responde. La venta quedó pendiente de imprimir.');return false}
+ if(e.s2!==0x40){v.fiscalPendiente=true;guardar(v);toast('⚠️ La impresora fiscal tiene un error (sin papel, tapa abierta…). Revísala y reintenta desde Ajustes.');return false}
+ if(e.s1===0x41||e.s1===0x61||e.s1===0x69){v.fiscalPendiente=true;guardar(v);toast('⚠️ La impresora tiene una factura abierta. Anúlala desde Ajustes y reintenta.');return false}
+ var lista=comandosVenta(v);
+ for(var i=0;i<lista.length;i++){var r=await cmd(lista[i][0]);if(r!=='ACK'){v.fiscalPendiente=true;v.fiscalError='Falló: '+lista[i][1];guardar(v);toast('❌ La impresora rechazó: '+lista[i][1]+'. Revisa Ajustes → Impresora fiscal.');return false}}
+ await new Promise(function(z){setTimeout(z,400)});
+ var t=await lectura('S1');var largo=t&&t.length>=110;
+ v.fiscal={numero:t?t.substr(21,8):'',serial:t?(largo?t.substr(92,10):t.substr(66,10)).trim():'',fecha:new Date().toISOString()};
+ if(v.fiscal.numero)v.numeroControlFiscal=v.fiscal.numero;
+ delete v.fiscalPendiente;delete v.fiscalError;guardar(v);
+ toast('✅ Factura fiscal N° '+(v.fiscal.numero||'?')+' impresa');return true})};
+function guardar(v){try{guardarLS()}catch(e){}try{nubePushVenta(v)}catch(e){}pintar()}
+F.reintentar=async function(){var pend=ventas.filter(function(v){return v.fiscalPendiente&&!v.anulada});if(!pend.length){toast('No hay ventas pendientes de imprimir.');return}for(var i=0;i<pend.length;i++){var ok=await F.imprimirVenta(pend[i]);if(!ok)break}};
+F.anularAbierta=async function(){if(!await dialogo('¿Anular la factura que quedó abierta en la impresora fiscal?'))return;var r=await F.comando('7');toast(r==='ACK'?'Factura abierta anulada en la impresora.':'La impresora no aceptó la anulación.')};
+F.reporte=async function(tipo){if(!F.port){toast('Conecta primero la impresora fiscal.');return}if(tipo==='Z'&&!await dialogo('¿Sacar el Reporte Z? Cierra el día fiscal en la impresora y no se puede deshacer.'))return;var r=await F.comando('I0'+tipo);toast(r==='ACK'?'Reporte '+tipo+' enviado a la impresora.':'La impresora no aceptó el Reporte '+tipo+'.')};
+F.programarMedios=async function(){if(!F.port){toast('Conecta primero la impresora fiscal.');return}var c=cfg(),nombres={};Object.keys(c.medios).forEach(function(k){nombres[c.medios[k]]=k==='__credito'?'Credito':ascii(k).replace('Transferencia','Transf.').slice(0,14)});var ok=0,mal=0;for(var m in nombres){var r=await F.comando('PE'+m+nombres[m]);r==='ACK'?ok++:mal++}toast(mal?('Se programaron '+ok+' y fallaron '+mal+'. Puede que haga falta un Reporte Z antes.'):'Formas de pago programadas en la impresora.')};
+/* Enganche con el cobro: después de que GOA guarda la venta, se imprime la factura fiscal */
+if(typeof finalizarVenta==='function'){var fv0=finalizarVenta;finalizarVenta=async function(){var n=ventas.length;var r=await fv0.apply(this,arguments);try{var c=cfg();if(c.activa&&ventas.length>n){var v=ventas[ventas.length-1];if(v&&v.medioEmision!=='CONTINGENCIA_TALONARIO'&&v.tipoDocumento==='FACTURA')await F.imprimirVenta(v)}}catch(e){L('Error al imprimir: '+e.message)}return r}}
+/* Sección en Ajustes */
+function pintar(){var box=document.getElementById('fsBox');if(!box)return;var c=cfg(),conectada=!!F.port,pend=(typeof ventas!=='undefined'?ventas:[]).filter(function(v){return v.fiscalPendiente&&!v.anulada}).length;
+ document.getElementById('fsActiva').checked=!!c.activa;document.getElementById('fsFlujo').checked=!!c.rtscts;
+ var est=document.getElementById('fsEstado');est.textContent=!('serial' in navigator)?'Este navegador no puede conectar impresoras (usa Chrome o Edge en computadora).':conectada?'🟢 Conectada':'⚪ Sin conectar';
+ document.getElementById('fsPend').textContent=pend?('⚠️ '+pend+' venta(s) pendiente(s) de imprimir'):'';
+ var t=document.getElementById('fsMedios');if(t&&!t.dataset.ok){t.dataset.ok=1;t.innerHTML=Object.keys(c.medios).map(function(k){return '<label style="display:flex;justify-content:space-between;gap:8px;margin:3px 0"><span>'+(k==='__credito'?'Saldo a crédito (fiado)':k)+'</span><input data-m="'+k+'" value="'+c.medios[k]+'" maxlength="2" inputmode="numeric" style="width:56px;text-align:center"></label>'}).join('');t.querySelectorAll('input').forEach(function(i){i.onchange=function(){var c2=cfg();c2.medios[i.dataset.m]=(i.value||'').replace(/\D/g,'').padStart(2,'0').slice(-2);i.value=c2.medios[i.dataset.m];guardarCfg(c2)}})}}
+F.pintar=pintar;
+function montar(){var aj=document.getElementById('panel-ajustes');if(!aj||document.getElementById('fsBox'))return;var d=document.createElement('div');d.id='fsBox';d.className='card';d.style.cssText='margin-top:16px;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--card)';
+ d.innerHTML='<h3 style="margin:0 0 6px">🧾 Impresora fiscal (The Factory HKA)</h3><div style="font-size:13px;color:var(--muted);margin-bottom:8px">Se activa solo en este equipo. Al cobrar (F9), la factura sale por la impresora fiscal y GOA guarda el número que ella da.</div>'+
+ '<label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="fsActiva"> Usar impresora fiscal en este equipo</label>'+
+ '<div id="fsEstado" style="margin:8px 0;font-weight:700"></div><div id="fsPend" style="color:#b45309;font-weight:700"></div>'+
+ '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"><button type="button" class="btn-primary btn-sm" id="fsCon">🔌 Conectar / cambiar puerto</button><button type="button" class="btn-outline btn-sm" id="fsEst">📋 Probar estado</button><button type="button" class="btn-outline btn-sm" id="fsX">Reporte X</button><button type="button" class="btn-outline btn-sm" id="fsZ">Reporte Z</button><button type="button" class="btn-outline btn-sm" id="fsRe">Reintentar pendientes</button><button type="button" class="btn-outline btn-sm" id="fsAn">Anular factura abierta</button></div>'+
+ '<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">Formas de pago en la impresora</summary><div style="font-size:12px;color:var(--muted);margin:4px 0">Número de forma de pago (01 a 19) que usa la impresora para cada forma de pago de GOA.</div><div id="fsMedios" style="max-width:360px"></div><button type="button" class="btn-outline btn-sm" id="fsProg" style="margin-top:6px">Programar nombres en la impresora</button></details>'+
+ '<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">Opciones técnicas y registro</summary><label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="fsFlujo"> Usar control de flujo RTS/CTS</label><pre id="fsLog" style="max-height:200px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:8px;border-radius:8px;font-size:12px;white-space:pre-wrap"></pre></details>';
+ aj.appendChild(d);
+ document.getElementById('fsActiva').onchange=function(){var c=cfg();c.activa=this.checked;guardarCfg(c);toast(this.checked?'Impresora fiscal activada en este equipo':'Impresora fiscal desactivada');if(this.checked)autoConectar();pintar()};
+ document.getElementById('fsFlujo').onchange=function(){var c=cfg();c.rtscts=this.checked;guardarCfg(c);toast('Reconecta la impresora para aplicar el cambio')};
+ document.getElementById('fsCon').onclick=F.conectar;
+ document.getElementById('fsEst').onclick=async function(){var e=await F.estado();toast(!e?'La impresora no respondió.':(e.s2===0x40?'✅ La impresora responde y no tiene errores.':'⚠️ La impresora responde con un error (0x'+e.s2.toString(16)+').'))};
+ document.getElementById('fsX').onclick=function(){F.reporte('X')};document.getElementById('fsZ').onclick=function(){F.reporte('Z')};
+ document.getElementById('fsRe').onclick=F.reintentar;document.getElementById('fsAn').onclick=F.anularAbierta;document.getElementById('fsProg').onclick=F.programarMedios;
+ pintar();var el=document.getElementById('fsLog');if(el)el.textContent=F.log.slice(-80).join('\n')}
+montar();setInterval(function(){montar();},1500);
+autoConectar();
+})();
+</script>
 </body>
 </html>
