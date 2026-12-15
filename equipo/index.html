@@ -159,6 +159,7 @@ input[type=date],input[type=time]{min-width:0;max-width:100%;-webkit-appearance:
 .trab-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .trab-row>div{flex:1;min-width:0}.trab-row b{display:block}.trab-row small{color:var(--mut);font-size:12px}
 .trab-row .av{width:36px;height:36px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;flex:0 0 36px}
+.pend-nube{border:2px solid #f59e0b;background:#fffbeb;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px}
 .trab-btns{display:flex;flex-direction:column;gap:6px}
 .x-env{border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;border-radius:10px;padding:8px 10px;font-weight:800;font-size:13px}
 .x-baja{border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:10px;padding:8px 10px;font-weight:800;font-size:13px}
@@ -1421,15 +1422,20 @@ async function publicar(parcial) {
 async function reintentarPub() {
   var L = colaPub();
   if (!L.length) return;
+  var quedan = [], subio = 0;
   try {
     var db = await fbIniciar();
     for (var i = 0; i < L.length; i++) {
-      await db.doc(EQ_DOC).set(Object.assign({}, L[i], { t: firebase.firestore.FieldValue.serverTimestamp(), dev: miDev() }), { merge: true });
+      /* la lista de bajas vieja ahora va dentro de "team" */
+      var it = L[i];
+      if (it && it.bajas && !it.team) { var tm = {}; it.bajas.forEach(function(k){ tm[k] = { baja: true }; }); it = { team: tm }; }
+      try { await db.doc(EQ_DOC).set(Object.assign({}, it, { t: firebase.firestore.FieldValue.serverTimestamp(), dev: miDev() }), { merge: true }); subio++; }
+      catch (e1) { ULTIMO_ERR = String((e1 && (e1.code || e1.message)) || 'error'); quedan.push(it); }
     }
-    guardarColaPub([]); ULTIMO_ERR = '';
-    toast('✅ Se subieron ' + L.length + ' cambio(s) pendiente(s)');
-    render();
-  } catch (e) { ULTIMO_ERR = String((e && (e.code || e.message)) || 'error'); }
+  } catch (e) { ULTIMO_ERR = String((e && (e.code || e.message)) || 'error'); return; }
+  guardarColaPub(quedan); if (!quedan.length) ULTIMO_ERR = '';
+  if (subio) toast('✅ Se subieron ' + subio + ' cambio(s) pendiente(s)');
+  render();
 }
 /* Diagnóstico: dice exactamente dónde se rompe */
 async function probarNube() {
@@ -1494,6 +1500,7 @@ function aplicarEquipo(cfg){
   if (!cfg) return;
   Object.keys(cfg).forEach(function(w){
     var c = cfg[w]; if (!c || typeof c !== 'object') return;
+    if (c.baja) { S.bajas = S.bajas || []; if (!S.bajas.includes(w)) S.bajas.push(w); return; }
     if (TEAM[w]) Object.assign(TEAM[w], c);
     else if (c.name && !(S.bajas || []).includes(w)) TEAM[w] = Object.assign(nuevoTrab(c.name), c);
   });
@@ -1529,14 +1536,16 @@ async function desvincular(w) {
   if (x.trim().toLowerCase() !== t.name.trim().toLowerCase()) return alert('El nombre no coincide. No se borró nada.');
   S.bajas = (S.bajas || []).filter(function(k){ return k !== w; }).concat([w]);
   aplicarBajas([w]); render();
-  await publicar({ bajas: S.bajas });
-  /* Limpia sus datos en la nube (si falla, igual queda fuera por la lista de bajas) */
-  try {
-    var db = await fbIniciar(), del = firebase.firestore.FieldValue.delete(), o = {};
-    ['team', 'metas', 'obs', 'evPub', 'act'].forEach(function(k){ o[k] = {}; o[k][w] = del; });
-    await db.doc(EQ_DOC).set(o, { merge: true });
+  /* La baja va dentro de "team" (la parte que Firebase deja cambiar al dueño) */
+  var ok = await publicar({ team: (function(){ var o = {}; o[w] = { baja: true }; return o; })() });
+  /* Borra el resto de sus datos en la nube y deja solo la marca de baja */
+  if (ok) try {
+    var db = await fbIniciar(), del = firebase.firestore.FieldValue.delete(), u = {};
+    u['team.' + w] = { baja: true };
+    ['metas', 'obs', 'evPub', 'act'].forEach(function(k){ u[k + '.' + w] = del; });
+    await db.doc(EQ_DOC).update(u);
   } catch (e) {}
-  toast('✅ ' + t.name + ' ya no está en el equipo');
+  if (ok) toast('✅ ' + t.name + ' ya no está en el equipo'); render();
 }
 async function vincular() {
   var n = ($('vNom').value || '').trim().replace(/\s+/g, ' ');
@@ -1549,7 +1558,9 @@ async function vincular() {
   TEAM[w] = Object.assign(nuevoTrab(n), c);
   EQ_CFG = EQ_CFG || {}; EQ_CFG[w] = c; S.eq = EQ_CFG; save();
   view.eqw = w; view.eqL = null; view.eqCheck = null; view.vinc = false; view.vColor = null; render();
-  await publicar({ team: (function(){ var o = {}; o[w] = c; return o; })() });
+  var ok = await publicar({ team: (function(){ var o = {}; o[w] = c; return o; })() });
+  render();
+  if (!ok) return alert('⚠️ ' + n + ' quedó guardado solo en este teléfono: no subió a la nube (' + ULTIMO_ERR + ').\nRevisa el internet y toca "Reintentar" en el cuadro de Trabajadores. Hasta que suba, en su teléfono no va a salir su nombre.');
   toast('✅ ' + n + ' ya está en el equipo. Ahora ármale su rol y su checklist.');
   if (confirm('¿Le mandas la app a ' + n + ' por WhatsApp ahora?')) enviarApp(w);
 }
@@ -1592,11 +1603,14 @@ function cardVincular() {
     '<label class="chk-caja"><input type="checkbox" id="vCaja"> Usa la caja (ve la pestaña 📘 Facturar)</label>' +
     '<button type="button" class="btn pri" id="vOk">✅ Vincular al equipo</button><button type="button" class="btn ghost" id="vNo">Cancelar</button></div>'
     : '<button type="button" class="btn gold" id="vAbrir">＋ Vincular trabajador nuevo</button>';
-  return '<div class="card"><h2>👥 Trabajadores del equipo</h2><p class="mut">Desvincula a quien ya no trabaja aquí y vincula a los nuevos. Al nuevo le armas su rol y su checklist abajo.</p>' + lista + form + '</div>';
+  var pend = colaPub().length;
+  var aviso = pend ? '<div class="pend-nube">⚠️ Hay <b>' + pend + ' cambio(s)</b> que no han subido a la nube' + (ULTIMO_ERR ? ' (' + esc(ULTIMO_ERR) + ')' : '') + '. Hasta que suban, los otros teléfonos no los ven.<button type="button" class="btn gold" id="vReint">🔄 Reintentar ahora</button></div>' : '';
+  return '<div class="card"><h2>👥 Trabajadores del equipo</h2><p class="mut">Desvincula a quien ya no trabaja aquí y vincula a los nuevos. Al nuevo le armas su rol y su checklist abajo.</p>' + aviso + lista + form + '</div>';
 }
 document.addEventListener('click', function(e){
-  var b = e.target.closest('[data-baja],[data-envapp],[data-vcolor],#vAbrir,#vNo,#vOk');
+  var b = e.target.closest('[data-baja],[data-envapp],[data-vcolor],#vAbrir,#vNo,#vOk,#vReint');
   if (!b || view.mode !== 'owner') return;
+  if (b.id === 'vReint') { b.disabled = true; b.textContent = 'Subiendo…'; reintentarPub().then(function(){ render(); if (colaPub().length) alert('Todavía no subió: ' + (ULTIMO_ERR || 'sin conexión') + '\nToma una captura de este mensaje.'); }); return; }
   if (b.dataset.envapp) { enviarApp(b.dataset.envapp); return; }
   if (b.dataset.baja) { desvincular(b.dataset.baja); return; }
   if (b.dataset.vcolor) { view.vColor = b.dataset.vcolor; document.querySelectorAll('[data-vcolor]').forEach(function(x){ x.classList.toggle('on', x === b); }); return; }
