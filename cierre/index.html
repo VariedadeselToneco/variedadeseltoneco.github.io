@@ -716,9 +716,12 @@ async function cargarHist() {
     const todos = a.docs.map(d => ({ id: d.id, ...d.data() }));
     /* Arqueos y observaciones se guardan como registros aparte (tipo "arqueo" / "observacion") ligados al cierre */
     const ms = r => (r.creado && r.creado.toMillis ? r.creado.toMillis() : 0);
+    const eds = todos.filter(r => r.tipo === "edicion");
     const arqs = todos.filter(r => r.tipo === "arqueo"), obsDocs = todos.filter(r => r.tipo === "observacion").sort((x, y) => ms(x) - ms(y));
     hist.cierres = todos.filter(r => !r.tipo); hist.aperturas = todos.filter(r => r.tipo === "apertura");
     hist.cierres.forEach(c => {
+      const ed = eds.filter(x => x.cierreId === c.id).sort((x, y) => ms(y) - ms(x))[0];
+      if (ed && ed.valores) { c.original = ed.original || null; Object.assign(c, ed.valores); c.editado = { por: ed.por, cuando: ed.cuando }; }
       const a = arqs.filter(x => x.cierreId === c.id).sort((x, y) => ms(y) - ms(x))[0];
       if (a) c.arqueo = { sistema: a.sistema, dif: a.dif, por: a.por, cuando: a.cuando };
       const o = obsDocs.filter(x => x.cierreId === c.id);
@@ -746,7 +749,7 @@ function arqueoHTML(r) {
   const obs = r.observaciones || [], so = sumObs(obs), dif = r.arqueo && r.arqueo.dif;
   const tags = (dif ? (dif.bs || dif.usd ? `<span class="arq-tag tag-falt">🔎 Arqueado · diferencia ${f2(dif.bs)} Bs | $${f2(dif.usd)}</span>` : '<span class="arq-tag tag-ok">✅ Arqueado · cuadra</span>') : "") +
     (obs.length ? `<span class="arq-tag tag-falt">📝 Faltante anotado: ${f2(so.bs)} Bs | $${f2(so.usd)}</span>` : "");
-  const btn = `<button type="button" class="btn-red" style="background:#d6eaf8;color:#154360;border-color:#aed6f1" data-arq="${r.id}">🔎 Arqueo</button>`;
+  const btn = `<button type="button" class="btn-red" style="background:#fef9e7;color:#7d6608;border-color:#f9e79f" data-editar="${r.id}">✏️ Editar</button><button type="button" class="btn-red" style="background:#d6eaf8;color:#154360;border-color:#aed6f1" data-arq="${r.id}">${r.arqueo ? "✏️ Editar arqueo" : "🔎 Arqueo"}</button>`;
   if (arqAbierto !== r.id) return { tags, btn, panel: "" };
   const filas = AREAS.map(([a, k, m]) => { const v = sistemaPrevio(r, a);
     return `<div class="arq-row"><span>${/[$]|Bs/.test(a) ? a : a + " (" + m + ")"}</span><input type="text" inputmode="decimal" data-arq-sist="${a}" data-caja="${+r[k] || 0}" data-mon="${m}" value="${v === "" ? "" : esc(v)}" placeholder="—"><span>${fm(+r[k] || 0, m)}</span><span class="arq-dif" data-dif-de="${a}">—</span></div>`; }).join("");
@@ -763,6 +766,24 @@ function arqueoHTML(r) {
     <button type="button" class="action-btn btn-primary" style="width:100%;margin-top:10px" data-guardar-arq="${r.id}">💾 Guardar arqueo</button>
     <button type="button" class="action-btn btn-print" style="width:100%;margin-top:8px" data-imp-arq="${r.id}">🖨️ Imprimir arqueo</button></div>`;
   return { tags, btn, panel };
+}
+let editAbierto = null;
+const CAMPOS_ED = [["tasa", "Tasa (Bs/$)", ""], ["punto", "Punto", "Bs"], ["bs", "Efectivo Bs", "Bs"], ["transf", "Transferencia", "Bs"], ["biopago", "Biopago", "Bs"], ["cashea", "Cashea", "$"], ["zelle", "Zelle", "$"], ["efUsd", "Efectivo $", "$"]];
+function editarHTML(r) {
+  if (editAbierto !== r.id) return "";
+  return `<div class="arq" data-ed-de="${r.id}" style="border-color:#f9e79f;background:#fffdf3"><h4>✏️ Editar cierre — corrige el monto que está mal</h4>
+    ${CAMPOS_ED.map(([k, l, m]) => `<div class="arq-row" style="grid-template-columns:1.3fr 1fr"><span>${l}${m ? " (" + m + ")" : ""}</span><input type="text" inputmode="decimal" data-ed="${k}" value="${+r[k] || 0}"></div>`).join("")}
+    <div class="arq-row" style="grid-template-columns:1.3fr 1fr;border:0;font-weight:bold"><span>Total nuevo</span><span id="ed-tot-${r.id}">—</span></div>
+    <button type="button" class="action-btn btn-primary" style="width:100%;margin-top:8px" data-guardar-ed="${r.id}">💾 Guardar cambios</button>
+    <button type="button" class="action-btn" style="width:100%;margin-top:6px;background:#eaeded;color:#2c3e50" data-ed-cancel="${r.id}">Cancelar</button></div>`;
+}
+function calcEd(id) {
+  const box = document.querySelector(`[data-ed-de="${id}"]`); if (!box) return null;
+  const v = {}; box.querySelectorAll("[data-ed]").forEach(i => { v[i.dataset.ed] = parseFloat((i.value || "").replace(",", ".")) || 0; });
+  const sBs = v.punto + v.bs + v.transf + v.biopago, sUsd = v.cashea + v.zelle + v.efUsd;
+  v.totalBs = +(sBs + sUsd * v.tasa).toFixed(2); v.totalUsd = +(v.tasa > 0 ? sBs / v.tasa + sUsd : sUsd).toFixed(2);
+  const t = $("ed-tot-" + id); if (t) t.textContent = f2(v.totalBs) + " Bs | $" + f2(v.totalUsd);
+  return v;
 }
 function calcArq(id) {
   const box = document.querySelector(`[data-arq-de="${id}"]`); if (!box) return null;
@@ -854,8 +875,8 @@ function dibujar() {
   const h1 = ci.map(r => { const aq = arqueoHTML(r); return `<div class="card"><div class="card-top"><span class="badge">${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${fFecha(r)} | Tasa: <b>${f2(r.tasa)}</b></span></div>
     <div class="card-grid"><div><span>Punto:</span><b>${f2(r.punto)} Bs</b></div><div><span>Efectivo:</span><b>${f2(r.bs)} Bs</b></div><div><span>Transf.:</span><b>${f2(r.transf)} Bs</b></div><div><span>Biopago:</span><b>${f2(r.biopago)} Bs</b></div><div><span>Cashea:</span><b>$${f2(r.cashea)}</b></div><div><span>Zelle:</span><b>$${f2(r.zelle)}</b></div>${r.efUsd ? `<div><span>Efectivo $:</span><b>$${f2(r.efUsd)}</b></div>` : ""}${(r.fondoBs || r.fondoUsd) ? `${r.avancesBs ? `<div><span>Avances:</span><b>${f2(r.avancesBs)} Bs</b></div>` : ""}<div><span>Fondo apertura:</span><b>${f2(r.fondoBs)} Bs | $${f2(r.fondoUsd)}</b></div>` : ""}<div><span>Faltante:</span><b style="color:#c0392b">${f2(r.faltBs || 0)} Bs | $${f2(r.faltUsd || 0)}</b></div></div>
     ${detalleFalt(r)}${r.avancesBs ? `<div class="falt-det" style="color:#566573;background:#fbfcfc;border-color:#e5e8e8"><b>Avances de efectivo:</b> ${f2(r.avancesBs)} Bs (${(r.avances || []).length})</div>` : ""}
-    <div>${aq.tags}</div>${aq.panel}
-    <div class="card-bottom"><div class="card-tot">${f2(r.totalBs)} Bs | $${f2(r.totalUsd)}</div><div style="display:flex;gap:6px">${aq.btn}<button type="button" class="btn-red" data-del="cierres" data-id="${r.id}">🗑️ Eliminar</button></div></div></div>`; }).join("");
+    <div>${r.editado ? `<span class="arq-tag" style="background:#fef9e7;color:#7d6608">✏️ Corregido por ${esc(r.editado.por || "")} · ${esc(r.editado.cuando || "")}</span>` : ""}${aq.tags}</div>${editarHTML(r)}${aq.panel}
+    <div class="card-bottom"><div class="card-tot">${f2(r.totalBs)} Bs | $${f2(r.totalUsd)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${aq.btn}<button type="button" class="btn-red" data-del="cierres" data-id="${r.id}">🗑️ Eliminar</button></div></div></div>`; }).join("");
   const h2 = ca.map(r => `<div class="card cas"><div class="card-top"><span class="badge">CASHEA • ${esc(r.caja)} • ${esc(r.cajero)}</span><span>📅 ${fFecha(r)} | Ventas: <b>${r.ventas}</b></span></div>
     <div class="card-grid"><div><span>Bruto:</span><b>$${f2(r.bruto)}</b></div><div><span>Comisión 4%:</span><b style="color:#c0392b">-$${f2(r.comision)}</b></div><div><span>Tasa:</span><b>${f2(r.tasa)} Bs</b></div><div><span>Neto Bs:</span><b>${f2(r.netoBs)} Bs</b></div></div>
     ${detalleCas(r)}
@@ -867,6 +888,7 @@ function dibujar() {
     if (t.bs || t.usd) hAc = `<div class="acum">📝 Faltante anotado a <b>${esc(cajero)}</b> (todas las fechas): <b>${f2(t.bs)} Bs | $${f2(t.usd)}</b></div>`; }
   $("tarjetas").innerHTML = (h0 + h1 + h2 ? hAc + h0 + h1 + h2 : "") || '<div class="vacio">No hay cierres de ese día' + (cajero ? " para " + esc(cajero) : "") + ' en esta pestaña.</div>';
   if (arqAbierto) calcArq(arqAbierto);
+  if (editAbierto) calcEd(editAbierto);
 }
 function dibujarYArq() { dibujar(); if (arqAbierto) calcArq(arqAbierto); }
 $("ht-caja").onclick = () => { histTipo = "caja"; dibujar(); };
@@ -875,8 +897,23 @@ $("btn-hist-play").onclick = () => { if (!$("hist-fecha").value) $("hist-fecha")
 $("hist-fecha").onchange = () => dibujar();
 $("hist-fecha").oninput = () => dibujar();
 $("hist-cajero").onchange = () => dibujar();
+$("tarjetas").addEventListener("input", e => { const eb = e.target.closest("[data-ed-de]"); if (eb) calcEd(eb.dataset.edDe); });
 $("tarjetas").addEventListener("input", e => { const box = e.target.closest("[data-arq-de]"); if (box && e.target.dataset.arqSist) { const id = box.dataset.arqDe; (arqBorrador[id] = arqBorrador[id] || {})[e.target.dataset.arqSist] = e.target.value; calcArq(id); } });
 $("tarjetas").onclick = async e => {
+  const qe = e.target.closest("[data-editar]");
+  if (qe) { editAbierto = editAbierto === qe.dataset.editar ? null : qe.dataset.editar; dibujarYArq(); return; }
+  const ce = e.target.closest("[data-ed-cancel]");
+  if (ce) { editAbierto = null; dibujarYArq(); return; }
+  const ge = e.target.closest("[data-guardar-ed]");
+  if (ge) { const id = ge.dataset.guardarEd, r = hist.cierres.find(x => x.id === id), v = calcEd(id); if (!r || !v) return;
+    if (!v.tasa) return alert("La tasa no puede quedar en 0.");
+    const antes = {}; CAMPOS_ED.forEach(([k]) => { antes[k] = +r[k] || 0; }); antes.totalBs = +r.totalBs || 0; antes.totalUsd = +r.totalUsd || 0;
+    if (CAMPOS_ED.every(([k]) => +(v[k]).toFixed(2) === +antes[k].toFixed(2))) return alert("No cambiaste ningún monto.");
+    if (!confirm("¿Guardar la corrección de este cierre?\nNuevo total: " + f2(v.totalBs) + " Bs | $" + f2(v.totalUsd))) return;
+    ge.disabled = true; ge.innerText = "Guardando...";
+    try { const n = await crearLigado(r, "edicion", { valores: v, original: r.original || antes }); r.original = r.original || antes; Object.assign(r, v); r.editado = { por: n.por, cuando: n.cuando }; editAbierto = null; alert("✅ Cierre corregido."); }
+    catch (er) { ge.disabled = false; ge.innerText = "💾 Guardar cambios"; return alert("❌ No se pudo guardar: " + er.message); }
+    dibujarYArq(); return; }
   const qa = e.target.closest("[data-arq]");
   if (qa) { arqAbierto = arqAbierto === qa.dataset.arq ? null : qa.dataset.arq; dibujarYArq(); return; }
   const ga = e.target.closest("[data-guardar-arq]");
