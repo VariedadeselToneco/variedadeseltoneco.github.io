@@ -5179,7 +5179,7 @@ function todo(){try{pintarExtra()}catch(e){}try{medio()}catch(e){}}
 todo();setInterval(todo,700);
 })();
 </script>
-<script>/* GOA · Listados (reportes imprimibles y Excel) + barra de atajos plegable · v1 */
+<script>/* GOA · Listados (reportes imprimibles y Excel) + barra de atajos plegable · v2 */
 (function(){
 'use strict';
 function $(id){return document.getElementById(id);}
@@ -5196,7 +5196,12 @@ function L(n){try{var v=eval(n);return Array.isArray(v)?v:[];}catch(e){return[];
 function aviso(t){try{toast(t);}catch(e){alert(t);}}
 function enRango(iso,desde,hasta){if(!iso)return!desde&&!hasta;var d=new Date(iso).getTime();if(desde&&d<new Date(desde+'T00:00:00').getTime())return false;if(hasta&&d>new Date(hasta+'T23:59:59.999').getTime())return false;return true;}
 function numV(v){try{return ventaNum(v)||('N° '+(v.numero||''));}catch(e){return'N° '+(v.numero||'');}}
-function signo(v){return v&&v.tipoDocumento==='NOTA_CREDITO'?-1:1;}
+function esNC(v){return v&&v.tipoDocumento==='NOTA_CREDITO';}
+function signo(v){return 1;} /* las notas de crédito ya se guardan en negativo */
+function estadoV(v){if(v.anulada)return'Anulada'+(v.anuladaFecha?' el '+dia(v.anuladaFecha):'');if(esNC(v))return'Nota de crédito'+(v.facturaAfectada?' (fact. N° '+String(v.facturaAfectada).padStart(5,'0')+')':'');var t=(+v.saldo||0)>0.005?'Debe $'+n2(v.saldo):'Pagada';if((+v.descuento||0)>0.005)t+=' · desc. $'+n2(v.descuento);var d=devueltoDe(v);if(d)t+=' · devuelto $'+n2(d);return t;}
+function devueltoDe(v){var t=0;L('ventas').forEach(function(x){if(esNC(x)&&!x.anulada&&(x.facturaAfectadaId===v.id))t+=Math.abs(+x.total||0);});return t;}
+function listaItems(v){return (v.items||[]).map(function(it){return (it.nombre||'')+' ×'+nq(Math.abs(+it.cantidad||0));}).join(', ');}
+function botones(v){return '<button class="btn-outline btn-sm" onclick="GOAListados.ver(\''+v.id+'\')">👁️ Ver</button> <button class="btn-outline btn-sm" onclick="GOAListados.imprimirVenta(\''+v.id+'\')">🖨️ Imprimir</button>';}
 function ventasValidas(desde,hasta){return L('ventas').filter(function(v){return v&&!v.anulada&&enRango(v.fecha,desde,hasta);});}
 function prodPorId(id){var p=L('productos');for(var i=0;i<p.length;i++)if(p[i].id===id)return p[i];return null;}
 function provNombres(p){var ps=L('proveedores'),r=[];(p.proveedores||[]).forEach(function(x){var id=typeof x==='object'?(x.id||x.proveedorId):x;var f=ps.find(function(q){return q.id===id;});if(f)r.push(f.nombre);else if(x&&x.nombre)r.push(x.nombre);});if(p.proveedorId){var f=ps.find(function(q){return q.id===p.proveedorId;});if(f&&r.indexOf(f.nombre)<0)r.push(f.nombre);}return r;}
@@ -5211,25 +5216,25 @@ function f_fechas(def){return '<label>Desde<input type="date" id="lsDesde" value
 function vf(id){var e=$(id);return e?e.value:'';}
 
 R.ventas={t:'🧾 Ventas realizadas (ver y reimprimir)',
- f:function(){return '<label style="flex:2">Buscar<input type="search" id="lsQ" placeholder="N° de factura, cliente o cédula"></label>'+f_fechas();},
- run:function(){var q=norm(vf('lsQ')),de=vf('lsDesde'),ha=vf('lsHasta');
-  var vs=L('ventas').filter(function(v){if(!v||!enRango(v.fecha,de,ha))return false;if(!q)return true;var c=v.cliente||{};return norm([v.numero,numV(v),c.nombre,c.documento,c.telefono].join(' ')).indexOf(q)>=0;}).slice().sort(function(a,b){return String(b.fecha).localeCompare(String(a.fecha));});
-  var filas=vs.map(function(v){var c=v.cliente||{};return [numV(v),diaHora(v.fecha),c.nombre||'',c.documento||'',n2(v.total),bs(v.totalBs||((v.total||0)*(v.tasaUsada||0))),v.anulada?'Anulada':(v.saldo>0?'Debe $'+n2(v.saldo):'Pagada')];});
-  var acc=vs.map(function(v){return '<button class="btn-outline btn-sm" onclick="GOAListados.ver(\''+v.id+'\')">👁️ Ver</button> <button class="btn-outline btn-sm" onclick="GOAListados.imprimirVenta(\''+v.id+'\')">🖨️ Imprimir</button>';});
+ f:function(){return '<label style="flex:2">Buscar<input type="search" id="lsQ" placeholder="N° de factura, cliente o cédula"></label><label>Mostrar<select id="lsTipo"><option value="">Todo</option><option value="fac">Solo facturas</option><option value="nc">Notas de crédito (devoluciones)</option><option value="anu">Anuladas</option><option value="desc">Con descuento</option></select></label>'+f_fechas();},
+ run:function(){var q=norm(vf('lsQ')),de=vf('lsDesde'),ha=vf('lsHasta'),ti=vf('lsTipo');
+  var vs=L('ventas').filter(function(v){if(!v||!enRango(v.fecha,de,ha))return false;if(ti==='fac'&&(esNC(v)||v.anulada))return false;if(ti==='nc'&&!esNC(v))return false;if(ti==='anu'&&!v.anulada)return false;if(ti==='desc'&&!((+v.descuento||0)>0.005&&!esNC(v)))return false;if(!q)return true;var c=v.cliente||{};return norm([v.numero,numV(v),c.nombre,c.documento,c.telefono].join(' ')).indexOf(q)>=0;}).slice().sort(function(a,b){return String(b.fecha).localeCompare(String(a.fecha));});
+  var filas=vs.map(function(v){var c=v.cliente||{};return [numV(v),diaHora(v.fecha),c.nombre||'',c.documento||'',n2(v.total),bs(v.totalBs||((v.total||0)*(v.tasaUsada||0))),estadoV(v)];});
+  var acc=vs.map(botones);
   var tot=vs.filter(function(v){return!v.anulada;}).reduce(function(s,v){return s+signo(v)*(+v.total||0);},0);
-  return {cols:['N°','Fecha','Cliente','Cédula/RIF','Total $','Total Bs','Estado'],filas:filas,acc:acc,num:[4,5],tot:['','','','Total ('+vs.length+')',n2(tot),'',''],limite:300};}};
+  return {cols:['N°','Fecha','Cliente','Cédula/RIF','Total $','Total Bs','Estado'],filas:filas,acc:acc,num:[4,5],tot:['','','','Neto ('+vs.length+')',n2(tot),'',''],limite:300,nota:'El total neto ya resta las notas de crédito y no cuenta las anuladas.'};}};
 
 R.ventasprod={t:'📦 Ventas por producto',
  f:function(){return '<label>Ordenar por<select id="lsOrden"><option value="vol">Volumen (cantidad vendida)</option><option value="monto">Monto vendido</option><option value="util">Utilidad</option><option value="nom">Nombre</option></select></label>'+f_fechas({desde:hoyISO().slice(0,8)+'01',hasta:hoyISO()})+'<label>Producto<input type="search" id="lsQ" placeholder="Filtrar por nombre"></label>';},
  run:function(){var de=vf('lsDesde'),ha=vf('lsHasta'),o=vf('lsOrden'),q=norm(vf('lsQ')),m={};
-  ventasValidas(de,ha).forEach(function(v){var s=signo(v),fac=v.subtotal?((v.subtotal||0)-(v.descuento||0))/v.subtotal:1;(v.items||[]).forEach(function(it){var k=it.productoId||it.nombre;var r=m[k]=m[k]||{nombre:it.nombre||'',cant:0,venta:0,costo:0,sinCosto:false};var c=(+it.cantidad||0)*(+it.factor||1);var mon=(+it.precio||0)*(+it.cantidad||0)*fac;r.cant+=s*c;r.venta+=s*mon;var co=+it.costo||0;if(!co){var p=prodPorId(it.productoId);co=p?(+p.costo||0):0;if(!co)r.sinCosto=true;}r.costo+=s*co*c;});});
+  ventasValidas(de,ha).forEach(function(v){var s=signo(v),fac=v.subtotal?((v.subtotal||0)-(v.descuento||0))/v.subtotal:1;(v.items||[]).forEach(function(it){var k=it.productoId||it.nombre;var r=m[k]=m[k]||{nombre:it.nombre||'',cant:0,dev:0,venta:0,costo:0,sinCosto:false};var c=(+it.cantidad||0)*(+it.factor||1);var mon=(+it.precio||0)*(+it.cantidad||0)*fac;r.cant+=c;if(c<0)r.dev+=-c;r.venta+=mon;var co=+it.costo||0;if(!co){var p=prodPorId(it.productoId);co=p?(+p.costo||0):0;if(!co)r.sinCosto=true;}r.costo+=co*c;});});
   var a=Object.keys(m).map(function(k){var r=m[k];r.util=r.venta-r.costo;return r;}).filter(function(r){return!q||norm(r.nombre).indexOf(q)>=0;});
   a.sort(o==='nom'?function(x,y){return x.nombre.localeCompare(y.nombre);}:o==='monto'?function(x,y){return y.venta-x.venta;}:o==='util'?function(x,y){return y.util-x.util;}:function(x,y){return y.cant-x.cant;});
-  var t={c:0,v:0,co:0,u:0};a.forEach(function(r){t.c+=r.cant;t.v+=r.venta;t.co+=r.costo;t.u+=r.util;});
-  return {cols:['Producto','Cantidad','Vendido $','Vendido Bs','Costo $','Utilidad $','Margen'],num:[1,2,3,4,5,6],
-   filas:a.map(function(r){return [r.nombre+(r.sinCosto?' *':''),nq(r.cant),n2(r.venta),bs(r.venta*tasa()),n2(r.costo),n2(r.util),r.venta?n2(r.util/r.venta*100)+'%':'—'];}),
-   tot:['Total ('+a.length+' productos)',nq(t.c),n2(t.v),bs(t.v*tasa()),n2(t.co),n2(t.u),t.v?n2(t.u/t.v*100)+'%':'—'],
-   nota:'Bs calculado a la tasa de hoy. * = producto sin costo cargado (la utilidad sale más alta).'};}};
+  var t={c:0,d:0,v:0,co:0,u:0};a.forEach(function(r){t.c+=r.cant;t.d+=r.dev;t.v+=r.venta;t.co+=r.costo;t.u+=r.util;});
+  return {cols:['Producto','Cantidad neta','Devuelto','Vendido $','Vendido Bs','Costo $','Utilidad $','Margen'],num:[1,2,3,4,5,6,7],
+   filas:a.map(function(r){return [r.nombre+(r.sinCosto?' *':''),nq(r.cant),r.dev?nq(r.dev):'',n2(r.venta),bs(r.venta*tasa()),n2(r.costo),n2(r.util),r.venta?n2(r.util/r.venta*100)+'%':'—'];}),
+   tot:['Total ('+a.length+' productos)',nq(t.c),t.d?nq(t.d):'',n2(t.v),bs(t.v*tasa()),n2(t.co),n2(t.u),t.v?n2(t.u/t.v*100)+'%':'—'],
+   nota:'Montos netos: ya con descuentos, restando devoluciones (notas de crédito) y sin las ventas anuladas. Bs a la tasa de hoy. * = producto sin costo cargado (la utilidad sale más alta).'};}};
 
 R.proveedores={t:'🚚 Proveedores',
  f:function(){return '<label style="flex:2">Buscar<input type="search" id="lsQ" placeholder="Nombre, RIF o teléfono"></label>';},
@@ -5259,7 +5264,7 @@ R.mov={t:'🔄 Movimiento de productos',
   '<label id="lsQw" style="flex:2">Texto<input type="search" id="lsQ" placeholder="Nombre o código del producto"></label>'+
   '<label id="lsUw" style="display:none">Usuario<select id="lsU"><option value="">(todos)</option>'+Object.keys(us).sort().map(function(u){return '<option>'+esc(u)+'</option>';}).join('')+'</select></label>'+f_fechas({desde:hoyISO().slice(0,8)+'01',hasta:hoyISO()});},
  run:function(){var por=vf('lsPor'),q=norm(vf('lsQ')),u=vf('lsU'),de=vf('lsDesde'),ha=vf('lsHasta');
-  if(por==='cli'){var filas=[];ventasValidas(de,ha).forEach(function(v){var c=v.cliente||{};if(q&&norm([c.nombre,c.documento].join(' ')).indexOf(q)<0)return;(v.items||[]).forEach(function(it){filas.push({f:v.fecha,r:[diaHora(v.fecha),c.nombre||'',numV(v),it.nombre||'',nq(-signo(v)*(+it.cantidad||0)*(+it.factor||1)),n2((+it.precio||0)*(+it.cantidad||0)),v.usuario||'']});});});
+  if(por==='cli'){var filas=[];ventasValidas(de,ha).forEach(function(v){var c=v.cliente||{};if(q&&norm([c.nombre,c.documento].join(' ')).indexOf(q)<0)return;(v.items||[]).forEach(function(it){filas.push({f:v.fecha,r:[diaHora(v.fecha),c.nombre||'',numV(v),it.nombre||'',nq(-(+it.cantidad||0)*(+it.factor||1))+(esNC(v)?' (devolución)':''),n2((+it.precio||0)*(+it.cantidad||0)),v.usuario||'']});});});
    filas.sort(function(a,b){return String(b.f).localeCompare(String(a.f));});
    return {cols:['Fecha','Cliente','Factura','Producto','Cantidad','Monto $','Usuario'],num:[4,5],filas:filas.map(function(x){return x.r;}),tot:['Total: '+filas.length+' líneas','','','','','',''],limite:1000};}
   var a=L('movInv').filter(function(m){if(!enRango(m.fecha,de,ha))return false;if(por==='prod'&&q){var p=prodPorId(m.productoId);if(norm([m.nombre,p&&p.codigo].join(' ')).indexOf(q)<0)return false;}if(por==='usu'&&u&&m.usuario!==u)return false;return true;}).slice().sort(function(x,y){return String(y.fecha).localeCompare(String(x.fecha));});
@@ -5299,7 +5304,7 @@ R.clientes={t:'👥 Clientes',
   function key(c){var d=String(c&&c.documento||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(d&&!/^V0+$/.test(d))return'd'+d;var n=norm(c&&c.nombre).trim();return n?'n'+n:'';}
   function get(k,c){var r=m[k]=m[k]||{nombre:'',doc:'',tel:'',dir:'',n:0,total:0,saldo:0,ventas:[]};if(c){if(c.nombre&&(!r.nombre||/^cliente general$/i.test(r.nombre)))r.nombre=c.nombre;if(c.documento&&!r.doc)r.doc=c.documento;var t=c.telefono||c.tel;if(t)r.tel=t;if(c.direccion)r.dir=c.direccion;}return r;}
   L('clientes').forEach(function(c){var k=key(c);if(k)get(k,c);});
-  ventasValidas(de,ha).forEach(function(v){var k=key(v.cliente);if(!k||/^ncliente general$/.test(k))return;var r=get(k,v.cliente);var s=signo(v);if(s>0)r.n++;r.total+=s*(+v.total||0);r.saldo+=+v.saldo||0;r.ventas.push(v.id);});
+  ventasValidas(de,ha).forEach(function(v){var k=key(v.cliente);if(!k||/^ncliente general$/.test(k))return;var r=get(k,v.cliente);if(!esNC(v))r.n++;r.total+=(+v.total||0);r.saldo+=+v.saldo||0;r.ventas.push(v.id);});
   var a=Object.keys(m).map(function(k){m[k].k=k;return m[k];}).filter(function(r){return!q||norm([r.nombre,r.doc,r.tel].join(' ')).indexOf(q)>=0;}).sort(function(x,y){return y.total-x.total;});
   R.clientes._m=m;var t=0;a.forEach(function(r){t+=r.total;});
   return {cols:['Cliente','Cédula/RIF','Teléfono','Dirección','N° compras','Total comprado $','Debe $'],num:[4,5,6],
@@ -5327,7 +5332,34 @@ R.fallas={t:'⚠️ Fallas de productos (stock bajo o agotado)',
   var filas=[],grp=[];Object.keys(grupos).sort().forEach(function(k){grp.push(filas.length);filas.push([k+' ('+grupos[k].length+')','','','','','','','']);grupos[k].sort(function(x,y){return String(x.nombre).localeCompare(String(y.nombre));}).forEach(function(p){filas.push(fila(p));});});
   return {cols:cols,num:[4,5,6],filas:filas,grupos:grp,tot:['',a.length+' productos en falla','','','','','','']};}};
 
-var ORDEN=['ventas','ventasprod','proveedores','cxp','cxc','mov','productos','existencia','clientes','compuestos','fallas'];
+R.devol={t:'↩️ Devoluciones (notas de crédito)',
+ f:function(){return '<label style="flex:2">Buscar<input type="search" id="lsQ" placeholder="Cliente, N° de nota o de factura, motivo"></label>'+f_fechas({desde:hoyISO().slice(0,8)+'01',hasta:hoyISO()});},
+ run:function(){var q=norm(vf('lsQ')),de=vf('lsDesde'),ha=vf('lsHasta');
+  var vs=L('ventas').filter(function(v){if(!esNC(v)||!enRango(v.fecha,de,ha))return false;var c=v.cliente||{};return!q||norm([numV(v),v.facturaAfectada,c.nombre,c.documento,v.motivo].join(' ')).indexOf(q)>=0;}).sort(function(a,b){return String(b.fecha).localeCompare(String(a.fecha));});
+  var t=0;vs.forEach(function(v){if(!v.anulada)t+=Math.abs(+v.total||0);});
+  return {cols:['Nota','Fecha','Factura afectada','Cliente','Productos devueltos','Motivo','Monto $','Monto Bs','Estado'],num:[6,7],
+   filas:vs.map(function(v){var c=v.cliente||{};return [numV(v),diaHora(v.fecha),v.facturaAfectada?'N° '+String(v.facturaAfectada).padStart(5,'0'):'',c.nombre||'',listaItems(v),v.motivo||'',n2(Math.abs(+v.total||0)),bs(Math.abs(+v.totalBs||0)),v.anulada?'Anulada':'Activa'];}),
+   acc:vs.map(botones),tot:['Total ('+vs.length+')','','','','','',n2(t),'',''],nota:'La mercancía de cada devolución volvió al inventario.'};}};
+
+R.anuladas={t:'🚫 Ventas anuladas',
+ f:function(){return '<label style="flex:2">Buscar<input type="search" id="lsQ" placeholder="Cliente o N° de factura"></label>'+f_fechas({desde:hoyISO().slice(0,8)+'01',hasta:hoyISO()})+'<label>Fecha según<select id="lsSeg"><option value="anu">Día que se anuló</option><option value="ven">Día de la venta</option></select></label>';},
+ run:function(){var q=norm(vf('lsQ')),de=vf('lsDesde'),ha=vf('lsHasta'),sg=vf('lsSeg');
+  var vs=L('ventas').filter(function(v){if(!v||!v.anulada)return false;if(!enRango(sg==='anu'?(v.anuladaFecha||v.fecha):v.fecha,de,ha))return false;var c=v.cliente||{};return!q||norm([numV(v),c.nombre,c.documento].join(' ')).indexOf(q)>=0;}).sort(function(a,b){return String(b.anuladaFecha||b.fecha).localeCompare(String(a.anuladaFecha||a.fecha));});
+  var t=0;vs.forEach(function(v){t+=+v.total||0;});
+  return {cols:['N°','Fecha de venta','Anulada el','Cliente','Productos','Total $','Total Bs'],num:[5,6],
+   filas:vs.map(function(v){var c=v.cliente||{};return [numV(v),diaHora(v.fecha),diaHora(v.anuladaFecha),c.nombre||'',listaItems(v),n2(v.total),bs(v.totalBs)];}),
+   acc:vs.map(botones),tot:['Total ('+vs.length+')','','','','',n2(t),''],nota:'Las ventas anuladas no cuentan en los totales de los demás listados.'};}};
+
+R.descuentos={t:'🏷️ Descuentos dados',
+ f:function(){return '<label style="flex:2">Buscar<input type="search" id="lsQ" placeholder="Cliente o N° de factura"></label>'+f_fechas({desde:hoyISO().slice(0,8)+'01',hasta:hoyISO()});},
+ run:function(){var q=norm(vf('lsQ')),de=vf('lsDesde'),ha=vf('lsHasta');
+  var vs=L('ventas').filter(function(v){if(!v||v.anulada||esNC(v)||!((+v.descuento||0)>0.005)||!enRango(v.fecha,de,ha))return false;var c=v.cliente||{};return!q||norm([numV(v),c.nombre,c.documento].join(' ')).indexOf(q)>=0;}).sort(function(a,b){return String(b.fecha).localeCompare(String(a.fecha));});
+  var t={s:0,d:0,v:0};vs.forEach(function(v){t.s+=+v.subtotal||0;t.d+=+v.descuento||0;t.v+=+v.total||0;});
+  return {cols:['N°','Fecha','Cliente','Subtotal $','Descuento $','% desc.','Total $','Descuento Bs'],num:[3,4,5,6,7],
+   filas:vs.map(function(v){var c=v.cliente||{};return [numV(v),diaHora(v.fecha),c.nombre||'',n2(v.subtotal),n2(v.descuento),v.subtotal?n2(v.descuento/v.subtotal*100)+'%':'',n2(v.total),bs((+v.descuento||0)*(+v.tasaUsada||0))];}),
+   acc:vs.map(botones),tot:['Total ('+vs.length+')','','',n2(t.s),n2(t.d),t.s?n2(t.d/t.s*100)+'%':'',n2(t.v),'']};}};
+
+var ORDEN=['ventas','ventasprod','devol','anuladas','descuentos','proveedores','cxp','cxc','mov','productos','existencia','clientes','compuestos','fallas'];
 
 /* ---------- Pintar ---------- */
 function tablaHTML(r,paraImprimir){
@@ -5372,13 +5404,13 @@ function excel(){if(!ultimo){aviso('Primero abre un listado.');return;}var r=ult
  try{descargarXls(nom,f);}catch(e){aviso('No se pudo exportar.');}}
 
 function verCliente(k){var m=R.clientes._m||{},r=m[k];if(!r)return;var vs=L('ventas').filter(function(v){return r.ventas.indexOf(v.id)>=0;}).sort(function(a,b){return String(b.fecha).localeCompare(String(a.fecha));});
- var prods={};vs.forEach(function(v){var s=signo(v);(v.items||[]).forEach(function(it){var x=prods[it.nombre]=prods[it.nombre]||{c:0,m:0};x.c+=s*(+it.cantidad||0)*(+it.factor||1);x.m+=s*(+it.precio||0)*(+it.cantidad||0);});});
+ var prods={};vs.forEach(function(v){(v.items||[]).forEach(function(it){var x=prods[it.nombre]=prods[it.nombre]||{c:0,m:0};x.c+=(+it.cantidad||0)*(+it.factor||1);x.m+=(+it.precio||0)*(+it.cantidad||0);});});
  var h='<div class="pm-box" style="width:720px;max-width:96vw;max-height:90vh;display:flex;flex-direction:column"><div class="pm-head"><span>👤 '+esc(r.nombre||'(sin nombre)')+'</span><button class="pm-x" onclick="document.getElementById(\'lsCliModal\').remove()">✕</button></div><div style="padding:12px 14px;overflow:auto">'+
   '<div class="hint">'+esc([r.doc,r.tel,r.dir].filter(Boolean).join(' · '))+'</div><div style="margin:6px 0 10px"><b>'+r.n+'</b> compras · Total <b>$'+n2(r.total)+'</b>'+(r.saldo>0?' · Debe <b>$'+n2(r.saldo)+'</b>':'')+'</div>'+
   '<h3 style="font-size:14px;margin:6px 0">Lo que más compra</h3><table class="ls-t"><thead><tr><th>Producto</th><th class="r">Cantidad</th><th class="r">Monto $</th></tr></thead><tbody>'+
   Object.keys(prods).sort(function(a,b){return prods[b].m-prods[a].m;}).map(function(n){return '<tr><td>'+esc(n)+'</td><td class="r">'+nq(prods[n].c)+'</td><td class="r">'+n2(prods[n].m)+'</td></tr>';}).join('')+'</tbody></table>'+
   '<h3 style="font-size:14px;margin:12px 0 6px">Sus facturas</h3><table class="ls-t"><thead><tr><th>N°</th><th>Fecha</th><th>Productos</th><th class="r">Total $</th><th></th></tr></thead><tbody>'+
-  vs.map(function(v){return '<tr><td>'+esc(numV(v))+'</td><td>'+esc(diaHora(v.fecha))+'</td><td>'+esc((v.items||[]).map(function(it){return it.nombre+' ×'+nq(it.cantidad);}).join(', '))+'</td><td class="r">'+n2(v.total)+'</td><td class="ac"><button class="btn-outline btn-sm" onclick="GOAListados.ver(\''+v.id+'\')">👁️</button> <button class="btn-outline btn-sm" onclick="GOAListados.imprimirVenta(\''+v.id+'\')">🖨️</button></td></tr>';}).join('')+'</tbody></table></div></div>';
+  vs.map(function(v){return '<tr><td>'+esc(numV(v))+(esNC(v)?'<br><small>devolución</small>':'')+'</td><td>'+esc(diaHora(v.fecha))+'</td><td>'+esc(listaItems(v))+'</td><td class="r">'+n2(v.total)+'</td><td class="ac"><button class="btn-outline btn-sm" onclick="GOAListados.ver(\''+v.id+'\')">👁️</button> <button class="btn-outline btn-sm" onclick="GOAListados.imprimirVenta(\''+v.id+'\')">🖨️</button></td></tr>';}).join('')+'</tbody></table></div></div>';
  var o=$('lsCliModal');if(o)o.remove();o=document.createElement('div');o.id='lsCliModal';o.className='pm-ov';o.style.display='flex';o.innerHTML=h;o.addEventListener('click',function(e){if(e.target===o)o.remove();});document.body.appendChild(o);}
 
 function cerrarCli(){var o=$('lsCliModal');if(o)o.remove();}
