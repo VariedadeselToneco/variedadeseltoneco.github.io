@@ -726,7 +726,9 @@ const AREAS = [["Punto", "punto", "Bs"], ["Efectivo Bs", "bs", "Bs"], ["Transfer
 const fm = (v, m) => (m === "$" ? "$" + f2(v) : f2(v) + " Bs");
 const sumObs = l => (l || []).reduce((t, o) => { o.moneda === "$" ? (t.usd += +o.monto || 0) : (t.bs += +o.monto || 0); return t; }, { bs: 0, usd: 0 });
 let arqAbierto = null;
+const arqBorrador = {};
 function sistemaPrevio(r, area) {
+  if (arqBorrador[r.id] && arqBorrador[r.id][area] !== undefined) return arqBorrador[r.id][area];
   if (r.arqueo && r.arqueo.sistema && r.arqueo.sistema[area] !== undefined) return r.arqueo.sistema[area];
   const canal = { "Efectivo Bs": "Efectivo" }[area] || area;
   const f = (r.faltantes || []).find(it => it.tipo === canal);
@@ -744,13 +746,14 @@ function arqueoHTML(r) {
   const panel = `<div class="arq" data-arq-de="${r.id}"><h4>🔎 Arqueo — escribe lo que dice el sistema</h4>
     <div class="arq-row arq-head"><span>Área</span><span>Sistema</span><span>Entregó</span><span>Diferencia</span></div>${filas}
     <div class="arq-row" style="border:0;font-weight:bold"><span>Total</span><span></span><span></span><span id="arq-tot-${r.id}">—</span></div>
-    <button type="button" class="action-btn btn-primary" style="width:100%;margin-top:8px" data-guardar-arq="${r.id}">💾 Guardar arqueo</button>
     <h4 style="margin-top:14px">📝 Observaciones — faltante del cajero</h4>
     <div class="lista" style="margin-bottom:6px">${listaObs}</div>
     <div class="arq-obs"><select id="obs-area-${r.id}">${AREAS.map(([a, , m]) => `<option value="${a}" data-mon="${m}">${a}</option>`).join("")}</select>
       <input type="text" inputmode="decimal" id="obs-monto-${r.id}" placeholder="Monto faltante"><input type="text" class="full" id="obs-nota-${r.id}" placeholder="Nota (opcional)">
       <button type="button" class="btn-add full" style="min-height:36px" data-addobs="${r.id}">+ Agregar</button></div>
-    <p class="tasa-status">Total anotado en este cierre: <b>${f2(so.bs)} Bs | $${f2(so.usd)}</b></p></div>`;
+    <p class="tasa-status">Total anotado en este cierre: <b>${f2(so.bs)} Bs | $${f2(so.usd)}</b></p>
+    <button type="button" class="action-btn btn-primary" style="width:100%;margin-top:10px" data-guardar-arq="${r.id}">💾 Guardar arqueo</button>
+    <button type="button" class="action-btn btn-print" style="width:100%;margin-top:8px" data-imp-arq="${r.id}">🖨️ Imprimir arqueo</button></div>`;
   return { tags, btn, panel };
 }
 function calcArq(id) {
@@ -767,6 +770,31 @@ function calcArq(id) {
   const t = $("arq-tot-" + id);
   if (t) t.innerHTML = `<span class="${out.bs < 0 ? "d-neg" : "d-pos"}">${f2(out.bs)} Bs</span> | <span class="${out.usd < 0 ? "d-neg" : "d-pos"}">$${f2(out.usd)}</span>`;
   return { sistema, dif: { bs: +out.bs.toFixed(2), usd: +out.usd.toFixed(2) } };
+}
+function imprimirArqueo(id) {
+  const r = hist.cierres.find(x => x.id === id); if (!r) return;
+  const a = calcArq(id) || { sistema: {}, dif: { bs: 0, usd: 0 } };
+  const sg = (d, m) => d === 0 ? "0" : (d < 0 ? "-" : "+") + fm(Math.abs(d), m);
+  const filas = AREAS.map(([ar, k, m]) => {
+    const caja = +r[k] || 0, si = a.sistema[ar];
+    if (si === undefined && !caja) return "";
+    const d = si === undefined ? null : +(caja - si).toFixed(2);
+    return '<div class="t-bold" style="font-size:12px;margin-top:4px">' + esc(ar) + "</div>" +
+      filaT("  Sistema:", si === undefined ? "—" : fm(si, m)) + filaT("  Entregó:", fm(caja, m)) +
+      filaT("  Diferencia:", d === null ? "—" : (d === 0 ? "cuadra" : (d < 0 ? "FALTA " : "SOBRA ") + fm(Math.abs(d), m)));
+  }).join("");
+  const obs = r.observaciones || [], so = sumObs(obs);
+  const hObs = obs.length ? '<div class="t-line"></div><div class="t-bold">OBSERVACIONES (faltante)</div>' +
+    obs.map(o => filaT("· " + esc(o.area), fm(o.monto, o.moneda)) + (o.nota ? '<div style="font-size:11px">  ' + esc(o.nota) + "</div>" : "")).join("") +
+    filaT("Total anotado:", f2(so.bs) + " Bs | $" + f2(so.usd), true) : "";
+  $("p-titulo").innerText = "ARQUEO DE CAJA";
+  $("p-fecha").innerText = "Cierre: " + (r.fecha || "") + " · Impreso: " + new Date().toLocaleString("es-VE");
+  $("p-cuerpo").innerHTML = filaT("Caja:", esc(r.caja || "")) + filaT("Cajero:", esc(r.cajero || "")) + filaT("Tasa:", f2(r.tasa) + " Bs/$") +
+    filaT("Revisó:", esc((perfil && perfil.nombre) || "")) + '<div class="t-line"></div>' + filas + '<div class="t-line"></div>' +
+    filaT("DIFERENCIA Bs:", sg(a.dif.bs, "Bs"), true) + filaT("DIFERENCIA $:", sg(a.dif.usd, "$"), true) +
+    filaT("Total entregado:", f2(r.totalBs) + " Bs | $" + f2(r.totalUsd)) + hObs +
+    '<div class="t-center" style="margin-top:22px">_______________________<br>Firma Administrador</div>';
+  window.print();
 }
 /* Las reglas de Firebase no dejan modificar un cierre guardado: el arqueo y cada observación se crean como registros nuevos */
 async function crearLigado(r, tipo, datos) {
@@ -839,7 +867,7 @@ $("btn-hist-play").onclick = () => { if (!$("hist-fecha").value) $("hist-fecha")
 $("hist-fecha").onchange = () => dibujar();
 $("hist-fecha").oninput = () => dibujar();
 $("hist-cajero").onchange = () => dibujar();
-$("tarjetas").addEventListener("input", e => { const box = e.target.closest("[data-arq-de]"); if (box && e.target.dataset.arqSist) calcArq(box.dataset.arqDe); });
+$("tarjetas").addEventListener("input", e => { const box = e.target.closest("[data-arq-de]"); if (box && e.target.dataset.arqSist) { const id = box.dataset.arqDe; (arqBorrador[id] = arqBorrador[id] || {})[e.target.dataset.arqSist] = e.target.value; calcArq(id); } });
 $("tarjetas").onclick = async e => {
   const qa = e.target.closest("[data-arq]");
   if (qa) { arqAbierto = arqAbierto === qa.dataset.arq ? null : qa.dataset.arq; dibujarYArq(); return; }
@@ -848,9 +876,11 @@ $("tarjetas").onclick = async e => {
     if (!r) return;
     if (!a || !Object.keys(a.sistema).length) return alert("Escribe al menos un monto del sistema.");
     ga.disabled = true; ga.innerText = "Guardando...";
-    try { const n = await crearLigado(r, "arqueo", a); r.arqueo = { sistema: n.sistema, dif: n.dif, por: n.por, cuando: n.cuando }; alert("✅ Arqueo guardado."); }
+    try { const n = await crearLigado(r, "arqueo", a); r.arqueo = { sistema: n.sistema, dif: n.dif, por: n.por, cuando: n.cuando }; delete arqBorrador[id]; alert("✅ Arqueo guardado."); }
     catch (er) { alert("❌ No se pudo guardar el arqueo: " + er.message); }
     dibujarYArq(); return; }
+  const ia = e.target.closest("[data-imp-arq]");
+  if (ia) { imprimirArqueo(ia.dataset.impArq); return; }
   const ao = e.target.closest("[data-addobs]");
   if (ao) { const id = ao.dataset.addobs, sel = $("obs-area-" + id), monto = parseFloat(($("obs-monto-" + id).value || "").replace(",", ".")) || 0;
     if (monto <= 0) return alert("Escribe el monto faltante.");
