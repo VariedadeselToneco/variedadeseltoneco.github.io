@@ -29,7 +29,7 @@ document.addEventListener('keydown',function(ev){
  /* ← → entre botones de una misma fila */
  if((ev.key==='ArrowLeft'||ev.key==='ArrowRight')&&t.tagName==='BUTTON'){var hs=[].slice.call(t.parentNode.children).filter(function(e){return e.tagName==='BUTTON'&&visible(e)&&!e.disabled;});
   if(hs.length>1){var k=hs.indexOf(t)+(ev.key==='ArrowRight'?1:-1);if(k>=0&&k<hs.length){ev.preventDefault();hs[k].focus();}}return;}
- if(t.tagName!=='INPUT'||!/^(text|search)$/.test(t.type||'text')||t.getAttribute('list'))return;
+ if(t.tagName!=='INPUT'||!/^(text|search)$/.test(t.type||'text')||t.getAttribute('list')||t.dataset.goaList)return;
  if(ev.key!=='ArrowDown'&&ev.key!=='ArrowUp'&&ev.key!=='Enter')return;
  var l=listaDe(t);if(!l)return;var it=itemsDe(l);if(!it.length)return;
  var i=it.findIndex(function(e){return e.classList.contains('goa-kb');});

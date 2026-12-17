@@ -1,6 +1,6 @@
 /* GOA Business — service worker: la app funciona sin internet */
 const VERSION = 'goa-v1.0.20-b';
-const MODULOS = ['ajustes-producto','habladores','fiscal','caja-pagos','listados','cajero','radar','contingencia','serie-caja','importar-excel','ayudas','utilidad','pago-rapido','caja-vista','presentacion-menor'].map(n=>'./modulos/'+n+'.js');   // partes legibles del Sistema (goa/modulos)
+const MODULOS = ['ajustes-producto','habladores','fiscal','caja-pagos','listados','cajero','radar','contingencia','serie-caja','importar-excel','ayudas','utilidad','pago-rapido','caja-vista','presentacion-menor','sugerencias'].map(n=>'./modulos/'+n+'.js');   // partes legibles del Sistema (goa/modulos)
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/favicon-48.png', './icons/apple-touch-icon.png', './privacidad.html', ...MODULOS];
 const SDK = /^https:\/\/www\.gstatic\.com\/firebasejs\//;   // librería de la nube: se guarda para abrir sin internet
 
