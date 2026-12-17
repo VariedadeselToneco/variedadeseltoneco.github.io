@@ -63,7 +63,7 @@ function modalIng(){var m=$('goaIngModal');if(m)return m;m=document.createElemen
  '<div style="flex:.8"><label>¿Cuántas trae?</label><input id="giNPfac" type="number" step="any" min="0" inputmode="decimal" placeholder="Ej: 12"></div>'+
  '<div style="flex:.7"><label>% Utilidad</label><input id="giNPutil" type="number" step="0.1" inputmode="decimal" placeholder="Ej: 15"></div>'+
  '<div style="flex:0 0 auto;padding-bottom:4px"><button type="button" class="btn-secondary btn-sm" data-np>Añadir</button></div></div>'+
- '<div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn-primary" style="flex:1" data-ok>✅ Agregar a la compra (Enter)</button><button type="button" class="btn-outline" data-x>Esc</button></div></div></div>';
+ '<div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn-primary" style="flex:1" data-ok>✅ Agregar a la compra (F9)</button><button type="button" class="btn-outline" data-x>Esc</button></div></div></div>';
  document.body.appendChild(m);
  m.addEventListener('click',function(e){if(e.target.closest('[data-x]'))cerrarIng();else if(e.target.closest('[data-ok]'))okIng();else if(e.target.closest('#giIvaBtn'))ivaIng();else if(e.target.closest('[data-np]'))nuevaPres();
   else{var q=e.target.closest('[data-qp]');if(q){ing.pres.splice(+q.dataset.qp,1);pintarPresT();}}});
@@ -79,10 +79,10 @@ function modalIng(){var m=$('goaIngModal');if(m)return m;m=document.createElemen
   q.editado=true;var bs=$('giPresT').querySelector('[data-bs="'+i+'"]');if(bs)bs.textContent=bsDe(q.precio);});
  m.addEventListener('keydown',function(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cerrarIng();return;}
   if(e.key!=='Enter')return;e.preventDefault();e.stopPropagation();var id=e.target.id;
-  if(id==='giPres'){$('giCant').focus();$('giCant').select();}else if(id==='giCant'){$('giCosto').focus();$('giCosto').select();}
-  else if(id==='giCosto'||id==='giTotal'){$('giUtil').focus();$('giUtil').select();}
-  else if(id==='giNPnom'||id==='giNPfac'||id==='giNPutil'){if(id==='giNPutil'||(v('giNPnom')&&v('giNPfac')))nuevaPres();else{var n=id==='giNPnom'?$('giNPfac'):$('giNPutil');n.focus();}}
-  else okIng();});
+  if(id==='giNPutil'){if(v('giNPnom')&&v('giNPfac'))nuevaPres();return;}
+  /* Enter = siguiente recuadro (Guardar es F9) */
+  var cs=[].slice.call(m.querySelectorAll('select,input:not([readonly])')).filter(function(x){return x.offsetParent!==null;});
+  var k=cs.indexOf(e.target);if(k>=0&&k<cs.length-1){cs[k+1].focus();try{cs[k+1].select();}catch(x){}}});
  return m;}
 function ivaImp(){var p=ing.p;return p.iva?(+p.impuesto||ivaTasa()):0;}
 function pintarIva(){var p=ing.p;$('giIva').innerHTML='<button type="button" id="giIvaBtn" class="btn-sm '+(p.iva?'':'btn-outline')+'" style="'+(p.iva?'background:var(--success);color:#fff':'')+'">'+(p.iva?'IVA '+ivaImp()+'%':'Exento')+'</button> <small style="color:var(--muted)">toca para cambiar</small>';
@@ -131,9 +131,10 @@ function okIng(){if(!ing)return;var c=num($('giCant').value),k=num($('giCosto').
  /* presentaciones nuevas: se guardan ya en el producto */
  var nuevas=pres.filter(function(q){return q.nueva;});
  if(nuevas.length){p.presentaciones=p.presentaciones||[];nuevas.forEach(function(q){p.presentaciones.push({nombre:q.nombre,factor:q.factor,precio:q.precio,compras:true,ventas:true});});try{guardarLS();}catch(e){}}
+ var prev=null;try{prev=compraItems.find(function(x){return x.productoId===p.id;});}catch(e){}var mixto=prev&&(prev.presFactor||1)!==f;
  cp0(p,r(c*f,4),r(k/f,6),0);
  var it=null;try{it=compraItems.find(function(x){return x.productoId===p.id;});}catch(e){}
- if(it){it.pvpManual=true;it.actualizar=true;it.nuevoPvp=pvp>0&&Math.abs(pvp-(+p.precio||0))>=0.005?pvp:0;
+ if(it){it.presFactor=mixto?1:f;it.presNom=mixto?'':(f!==1?(o.nombre||''):'');it.pvpManual=true;it.actualizar=true;it.nuevoPvp=pvp>0&&Math.abs(pvp-(+p.precio||0))>=0.005?pvp:0;
   it.presSug=pres.filter(function(q){return !q.nueva&&q.precio>0&&Math.abs(q.precio-q.antes)>=0.005;}).map(function(q){return {nombre:q.nombre,antes:q.antes,precio:q.precio};});
   try{cfRenderItems();}catch(e){}}
  aviso('Agregado: '+fCant(c)+' '+(o.nombre||(p.unidad||'und'))+(f!==1?' = '+fCant(r(c*f,4))+' '+(p.unidad||'und'):'')+(pvp>0?' · PVP $'+f2(pvp):''));}
@@ -176,7 +177,7 @@ function okPr(){if(!pr)return;var p=r(num($('gpPvp').value),2);if(!(p>0)){aviso(
  if(Math.abs(p-pr.mismo)<0.005)return mismaPr();
  pr.it.nuevoPvp=p;pr.it.pvpManual=true;pr.it.actualizar=true;aviso('PVP $'+f2(p)+' · utilidad '+r(U(null,p,pr.c),1)+'%');cerrarPr();}
 if(typeof window.cfFilaCosto==='function'){var cfc0=window.cfFilaCosto;
- window.cfFilaCosto=function(i){var res=cfc0.apply(this,arguments);var it=null;try{it=compraItems[i];}catch(e){}if(it)setTimeout(function(){preguntarCosto(it);},50);return res;};}
+ window.cfFilaCosto=function(i,val){var it0=null;try{it0=compraItems[i];}catch(e){}if(it0&&it0.presFactor>0&&it0.presFactor!==1){var nv=num(val);if(nv>=0)val=String(nv/it0.presFactor);}var res=cfc0.call(this,i,val);var it=null;try{it=compraItems[i];}catch(e){}if(it)setTimeout(function(){preguntarCosto(it);},50);return res;};}
 /* ---------- 3. IVA / Exento visible y aplicado al producto ---------- */
 if(typeof window.cfToggleIva==='function'){var ti0=window.cfToggleIva;
  window.cfToggleIva=function(i){var r=ti0.apply(this,arguments);
@@ -190,7 +191,12 @@ function etiquetasIva(){var t=$('cfItems');if(!t)return;t.querySelectorAll('butt
  /* ✏️ junto al nombre */
  t.querySelectorAll('tbody tr').forEach(function(tr,i){var td=tr.querySelector('td.tl');if(!td||td.querySelector('.goa-cf-ed'))return;
   var b=document.createElement('button');b.type='button';b.className='goa-cf-ed';b.textContent='✏️';b.title='Editar este producto (código, IVA, presentaciones y PVP)';
-  b.onclick=function(){try{cfFicha(i);}catch(e){}};td.insertBefore(b,td.firstChild);});}
+  b.onclick=function(){try{cfFicha(i);}catch(e){}};td.insertBefore(b,td.firstChild);});
+ /* cada fila como se ingresó: 3 CAJA a $23,52 la caja */
+ t.querySelectorAll('tbody tr').forEach(function(tr,i){var it=null;try{it=compraItems[i];}catch(e){}if(!it)return;var f=+it.presFactor||1;if(f===1||!it.presNom)return;
+  var cc=tr.querySelector('td[data-l="Cantidad"]'),txt=fCant(r(it.cantidad/f,4))+' '+it.presNom;if(cc&&cc.textContent!==txt)cc.textContent=txt;
+  var ci=tr.querySelector('td[data-l="Costo u."] input');if(ci&&document.activeElement!==ci){var vv=String(r(it.costo*f,4));if(ci.value!==vv)ci.value=vv;}
+  var sm=tr.querySelector('td[data-l="Costo u."] small');if(sm){var m=monC(),ant=it.costoAntUSD>0?' · antes '+m+' '+f2(aMon(it.costoAntUSD*f)):'',t2='por '+it.presNom+ant;if(sm.textContent!==t2)sm.textContent=t2;}});}
 
 /* ---------- 5. Recordatorio de vencimiento ---------- */
 var RK='goa_cf_recordar';
@@ -253,11 +259,22 @@ new MutationObserver(function(ms){if(pintandoAp)return;for(var i=0;i<ms.length;i
   var m=$('ajustePvpModal');if(m&&m.classList.contains('show')){setTimeout(pintarAp,0);return;}}})
  .observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
 
+/* ---------- 7. F9: agregar en la ficha / guardar la compra ---------- */
+function abierto(id){var m=$(id);return !!(m&&m.classList.contains('show'));}
+function enCompra(){var a=document.querySelector('.panel.active');return !!(a&&(a.id==='panel-factcompra'||a.id==='panel-notacompra'));}
+window.addEventListener('keydown',function(e){if(e.key!=='F9'||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(abierto('goaIngModal')){e.preventDefault();e.stopImmediatePropagation();okIng();return;}
+ if(abierto('goaPrModal')){e.preventDefault();e.stopImmediatePropagation();okPr();return;}
+ if(!enCompra()||abierto('ajustePvpModal'))return;
+ var m=$('modal');if(m&&getComputedStyle(m).display!=='none'&&m.offsetParent!==null)return;
+ e.preventDefault();e.stopImmediatePropagation();try{cfDarEntrada();}catch(x){}},true);
+function botonGuardar(){document.querySelectorAll('button[onclick="cfDarEntrada()"]').forEach(function(b){if(b.dataset.goaG)return;b.dataset.goaG='1';b.innerHTML='💾 Guardar (F9)';b.title='Da entrada a la mercancía y registra la factura';});}
+
 /* ---------- arranque ---------- */
 document.addEventListener('keydown',function(e){var t=e.target;if(!t||e.key!=='Enter')return;
  if(t.id==='cfCant'){e.preventDefault();var c=$('cfCosto');if(c){c.focus();try{c.select();}catch(x){}}}
  else if(t.id==='cfCosto'){e.preventDefault();try{cfAdd();}catch(x){}}},true);
-var pend=false;new MutationObserver(function(){if(pend)return;pend=true;Promise.resolve().then(function(){pend=false;try{montarRec();etiquetasIva();}catch(e){}});})
+var pend=false;new MutationObserver(function(){if(pend)return;pend=true;Promise.resolve().then(function(){pend=false;try{montarRec();etiquetasIva();botonGuardar();}catch(e){}});})
  .observe(document.documentElement,{childList:true,subtree:true});
 setTimeout(function(){revisar(false);},4000);setInterval(function(){revisar(false);},30*60*1000);
 window.GOACompras={revisar:revisar,porVencer:porVencer,preguntarCosto:preguntarCosto};
