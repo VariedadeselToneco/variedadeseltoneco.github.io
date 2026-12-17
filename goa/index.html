@@ -5249,7 +5249,7 @@ function todo(){try{pintarExtra()}catch(e){}try{medio()}catch(e){}}
 todo();setInterval(todo,700);
 })();
 </script>
-<script>/* GOA · Listados (reportes imprimibles y Excel) + barra de atajos plegable · v3 */
+<script>/* GOA · Listados (reportes imprimibles y Excel) + barra de atajos plegable · v4 */
 (function(){
 'use strict';
 function $(id){return document.getElementById(id);}
@@ -5429,7 +5429,12 @@ R.descuentos={t:'🏷️ Descuentos dados',
    filas:vs.map(function(v){var c=v.cliente||{};return [numV(v),diaHora(v.fecha),c.nombre||'',n2(v.subtotal),n2(v.descuento),v.subtotal?n2(v.descuento/v.subtotal*100)+'%':'',n2(v.total),bs((+v.descuento||0)*(+v.tasaUsada||0))];}),
    acc:vs.map(botones),tot:['Total ('+vs.length+')','','',n2(t.s),n2(t.d),t.s?n2(t.d/t.s*100)+'%':'',n2(t.v),'']};}};
 
-var ORDEN=['ventas','ventasprod','devol','anuladas','descuentos','proveedores','cxp','cxc','mov','productos','existencia','clientes','compuestos','fallas'];
+R.pin={t:'🔐 Autorizaciones con PIN',
+ f:function(){return f_fechas({desde:hoyISO().slice(0,8)+'01',hasta:hoyISO()})+'<label>Mostrar<select id="lsEst"><option value="">Todas</option><option value="no">Solo rechazadas o canceladas</option></select></label>';},
+ run:function(){var de=vf('lsDesde'),ha=vf('lsHasta'),e=vf('lsEst');var b=(window.GOASeg?GOASeg.bitacora():[]).filter(function(x){return enRango(x.fecha,de,ha)&&(!e||!x.ok);}).reverse();
+  return {cols:['Fecha','Usuario','Acción','Detalle','Resultado'],filas:b.map(function(x){return [diaHora(x.fecha),x.usuario||'',x.accion||'',x.detalle||'',x.ok?'✅ Autorizado':'❌ No autorizado'];}),tot:['Total: '+b.length,'','','',''],nota:'Se guarda en cada computadora: revisa este listado en cada caja.'};}};
+
+var ORDEN=['ventas','ventasprod','devol','anuladas','descuentos','proveedores','cxp','cxc','mov','productos','existencia','clientes','compuestos','fallas','pin'];
 
 /* ---------- Pintar ---------- */
 function tablaHTML(r,paraImprimir){
@@ -5444,10 +5449,15 @@ function tablaHTML(r,paraImprimir){
  return h;}
 
 function ejecutar(){var def=R[actual],r;try{r=def.run();}catch(e){console.error(e);$('lsBody').innerHTML='<div class="empty">No se pudo armar el listado: '+esc(e.message)+'</div>';return;}
+ try{if(window.GOASeg&&!GOASeg.puede('costos'))quitarCostos(r);}catch(e){}
  var de=vf('lsDesde'),ha=vf('lsHasta');if(!r.sub&&(de||ha))r.sub=(de?'Desde '+new Date(de+'T12:00:00').toLocaleDateString('es-VE'):'')+(ha?(de?' hasta ':'Hasta ')+new Date(ha+'T12:00:00').toLocaleDateString('es-VE'):'');
  r.titulo=def.t.replace(/^[^\wÁÉÍÓÚÑáéíóúñ]+/,'').trim();ultimo=r;
  $('lsBody').innerHTML=(r.sub?'<div class="hint" style="margin-bottom:6px"><b>'+esc(r.sub)+'</b></div>':'')+(r.filas.length?tablaHTML(r,false):'<div class="empty">No hay datos con esos filtros.</div>')+(r.nota?'<div class="hint" style="margin-top:8px">'+esc(r.nota)+'</div>':'');}
 
+function quitarCostos(r){var idx=[];r.cols.forEach(function(c,i){if(/costo|utilidad|margen/i.test(c))idx.push(i);});if(!idx.length)return;
+ function f(a){return a?a.filter(function(x,i){return idx.indexOf(i)<0;}):a;}
+ var num=(r.num||[]).filter(function(i){return idx.indexOf(i)<0;}).map(function(i){return i-idx.filter(function(j){return j<i;}).length;});
+ r.cols=f(r.cols);r.filas=r.filas.map(f);r.tot=f(r.tot);r.num=num;if(r.nota)r.nota=r.nota.replace(/[^.]*costo[^.]*\./gi,'');}
 function pintarFiltros(){var def=R[actual];$('lsFiltros').innerHTML=def.f();
  $('lsFiltros').querySelectorAll('input,select').forEach(function(el){el.addEventListener(el.type==='search'?'input':'change',function(){clearTimeout(pintarFiltros._t);pintarFiltros._t=setTimeout(ejecutar,el.type==='search'?250:0);});});
  ejecutar();}
@@ -5541,6 +5551,110 @@ function iniciar(){montarA();montarAjustes();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
 setTimeout(iniciar,1500);
+})();
+</script>
+<script>/* GOA · Modo cajero y PIN del encargado · v1
+   - Controles por usuario (se guardan en el usuario, viajan a la nube con él):
+       permisos.verCostos  (false = no ve costos ni ganancias)
+       permisos.verCierre  (false = el cierre de caja pide el PIN del encargado)
+       descMax             (% de descuento que puede dar sin PIN; vacío = sin límite)
+     Si un campo no existe (usuarios viejos), no se restringe nada.
+   - Botones "Perfil Cajero" y "Perfil Encargado" en el formulario de usuario.
+   - PIN del encargado = el PIN del negocio (Ajustes). El dueño nunca lo necesita.
+   - Bitácora local de autorizaciones (goa_bitacora), visible en Listados. */
+(function(){
+'use strict';
+var BK='goa_bitacora';
+function $(id){return document.getElementById(id);}
+function U(){return window.usuarioActual||null;}
+function esDueno(){var u=U();try{if(!usuarios.length)return true;}catch(e){}return !!(u&&u.admin);}
+function nombreU(){var u=U();return u&&u.nombre||'';}
+function bitacora(){try{return JSON.parse(localStorage.getItem(BK)||'[]')||[];}catch(e){return[];}}
+function anotar(accion,detalle,ok){var b=bitacora();b.push({fecha:new Date().toISOString(),usuario:nombreU(),accion:accion,detalle:detalle||'',ok:ok!==false});if(b.length>3000)b=b.slice(-3000);try{localStorage.setItem(BK,JSON.stringify(b));}catch(e){}}
+var S={
+ puede:function(que){if(esDueno())return true;var u=U();if(!u)return true;var p=u.permisos||{};
+  if(que==='costos')return p.verCostos!==false;
+  if(que==='cierre')return p.verCierre!==false;
+  return true;},
+ descMax:function(){if(esDueno())return null;var u=U();if(!u||u.descMax==null||u.descMax==='')return null;var n=+u.descMax;return isNaN(n)?null:n;},
+ /* Pide el PIN del encargado. motivo: texto que se muestra y se anota. */
+ pin:async function(motivo,detalle){if(esDueno())return true;
+  try{if(typeof isAdminUnlocked!=='undefined'&&isAdminUnlocked)return true;}catch(e){}
+  if(!ajustes.pin){toast('🔒 '+motivo+': hace falta el PIN del encargado, pero no está configurado. Pídele al dueño que lo ponga en Ajustes.');anotar(motivo,(detalle||'')+' · sin PIN configurado',false);return false;}
+  var r=await dialogo('🔒 '+motivo+'\n'+(detalle?detalle+'\n':'')+'Pide al encargado que escriba el PIN:',{input:true,tipo:'password'});
+  if(r===null||r===false){anotar(motivo,(detalle||'')+' · cancelado',false);return false;}
+  if(String(r)===String(ajustes.pin)){anotar(motivo,detalle,true);return true;}
+  toast('PIN incorrecto.');anotar(motivo,(detalle||'')+' · PIN incorrecto',false);return false;},
+ bitacora:bitacora,anotar:anotar
+};
+window.GOASeg=S;
+
+/* ---------- Descuento en caja ---------- */
+if(typeof finalizarVenta==='function'){var fv0=finalizarVenta;finalizarVenta=async function(){
+ try{var max=S.descMax();if(max!=null){var t=calcularTotales();var pct=t.subtotal>0?t.descuento/t.subtotal*100:0;
+  if(pct>max+0.01){var ok=await S.pin('Descuento mayor al permitido','Descuento de '+pct.toFixed(1).replace('.',',')+'% ($'+fmt(t.descuento)+'); este usuario puede dar hasta '+String(max).replace('.',',')+'%.');
+   if(!ok){toast('Venta no cobrada: quita el descuento o pide el PIN del encargado.');return;}}}}catch(e){console.error(e);}
+ return fv0.apply(this,arguments);};}
+
+/* ---------- Cierre de caja ---------- */
+var pinCajaTemp=false;
+try{var permAnt=permiso;permiso=function(t){if(pinCajaTemp&&t==='caja')return true;return permAnt.apply(this,arguments);};}catch(e){}
+if(typeof cierreAbrir==='function'){var ca0=cierreAbrir;cierreAbrir=async function(){var args=arguments,self=this;
+ var modal=$('cierreModal');if(modal&&modal.classList.contains('show'))return ca0.apply(self,args);
+ var bloqueado=!esDueno()&&(!S.puede('cierre')||(typeof permAnt==='function'&&!permAnt('caja')));
+ if(bloqueado){var ok=await S.pin('Ver el cierre de caja');if(!ok)return;pinCajaTemp=true;try{return ca0.apply(self,args);}finally{pinCajaTemp=false;}}
+ return ca0.apply(self,args);};}
+
+/* ---------- Ocultar costos y ganancias ---------- */
+function aplicarCostos(){var no=!S.puede('costos');document.body.classList.toggle('goa-sin-costos',no);
+ var m=$('cierreModal');if(m)m.querySelectorAll('.dk').forEach(function(d){var lb=d.querySelector('.dk-lb');if(lb&&/ganancia|utilidad/i.test(lb.textContent))d.style.display=no?'none':'';});}
+if(typeof cierrePintar==='function'){var cp0=cierrePintar;cierrePintar=function(){var r=cp0.apply(this,arguments);try{aplicarCostos();}catch(e){}return r;};}
+var st=document.createElement('style');
+st.textContent='body.goa-sin-costos #hpEdCosto,body.goa-sin-costos #hpEdCostoBs,body.goa-sin-costos label[for="hpEdCosto"]{display:none!important}'+
+ '.us-ctrl{border:1px dashed var(--border);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--card,#fff)}.us-ctrl label{display:flex;align-items:center;gap:8px;padding:3px 0;font-weight:500}.us-ctrl input[type=checkbox]{width:auto;min-height:0}.us-perfiles{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}';
+document.head.appendChild(st);
+
+/* ---------- Formulario de usuario: perfiles y controles ---------- */
+var TABS_CAJERO=['facturar'];
+var TABS_ENCARGADO=['facturar','credito','cxcobrar','comandas','cotizar','productos','inventario','habladores','caja'];
+function perfil(tipo){var tabs=tipo==='cajero'?TABS_CAJERO:TABS_ENCARGADO;var adm=$('usAdmin');if(adm&&adm.checked){adm.checked=false;var pb=$('permBox');if(pb)pb.style.display='block';}
+ document.querySelectorAll('.permchk').forEach(function(c){c.checked=tabs.indexOf(c.getAttribute('data-perm'))>=0;});
+ $('usVerCostos').checked=tipo!=='cajero';$('usVerCierre').checked=tipo!=='cajero';$('usDescMax').value=tipo==='cajero'?'0':'';
+ toast(tipo==='cajero'?'Perfil Cajero aplicado: solo vender, sin costos, cierre con PIN, descuentos con PIN.':'Perfil Encargado aplicado.');}
+S.perfil=perfil;
+function montarForm(){var f=$('usuarioForm');if(!f||!$('permBox')||$('usCtrl'))return;
+ var id=(typeof usuarioEdit!=='undefined')?usuarioEdit:null,u=null;try{u=id?usuarios.find(function(x){return x.id===id;}):null;}catch(e){}
+ var p=(u&&u.permisos)||{};
+ var box=document.createElement('div');box.id='usCtrl';
+ box.innerHTML='<div class="us-perfiles"><button type="button" class="btn-outline btn-sm" onclick="GOASeg.perfil(\'cajero\')">🧾 Perfil Cajero</button><button type="button" class="btn-outline btn-sm" onclick="GOASeg.perfil(\'encargado\')">🧑‍💼 Perfil Encargado</button></div>'+
+  '<div class="us-ctrl"><div style="font-size:12px;color:var(--muted);margin-bottom:2px">Controles (si no tiene permiso, se pide el PIN del encargado)</div>'+
+  '<label><input type="checkbox" id="usVerCostos"'+(p.verCostos===false?'':' checked')+'> Ver costos y ganancias</label>'+
+  '<label><input type="checkbox" id="usVerCierre"'+(p.verCierre===false?'':' checked')+'> Ver el cierre de caja sin PIN</label>'+
+  '<label>Descuento máximo sin PIN <input type="number" id="usDescMax" min="0" max="100" step="0.5" style="width:80px" placeholder="sin límite" value="'+(u&&u.descMax!=null&&u.descMax!==''?u.descMax:'')+'"> %</label></div>';
+ var pb=$('permBox');pb.parentNode.insertBefore(box,pb);
+ var pc=box.querySelector('.us-ctrl');pb.appendChild(pc);}
+if(typeof usuarioGuardar==='function'){var ug0=usuarioGuardar;usuarioGuardar=function(){
+ var vc=$('usVerCostos'),vr=$('usVerCierre'),dm=$('usDescMax'),nom=(($('usNom')||{}).value||'').trim(),edit=(typeof usuarioEdit!=='undefined')?usuarioEdit:null;
+ var datos=vc?{verCostos:vc.checked,verCierre:vr.checked,descMax:dm.value===''?null:Math.max(0,Math.min(100,+dm.value||0))}:null;
+ var antes=null;try{antes=usuarios.map(function(x){return x.id;});}catch(e){}
+ var r=ug0.apply(this,arguments);
+ try{if(datos){var u=edit?usuarios.find(function(x){return x.id===edit;}):usuarios.find(function(x){return antes.indexOf(x.id)<0;})||usuarios.filter(function(x){return x.nombre===nom;}).pop();
+  if(u){u.permisos=u.permisos||{};u.permisos.verCostos=datos.verCostos;u.permisos.verCierre=datos.verCierre;if(datos.descMax==null)delete u.descMax;else u.descMax=datos.descMax;usuariosSave();renderUsuarios();
+   if(window.usuarioActual&&window.usuarioActual.id===u.id)window.usuarioActual=u;aplicarCostos();}}}catch(e){console.error(e);}
+ return r;};}
+/* Resumen de controles en la lista de usuarios */
+if(typeof renderUsuarios==='function'){var ru0=renderUsuarios;renderUsuarios=function(){var r=ru0.apply(this,arguments);try{var l=$('usuariosLista');if(l){var orden=usuarios.slice().sort(function(a,b){return nomDe(a).localeCompare(nomDe(b));});
+ l.querySelectorAll('.item').forEach(function(it,i){var u=orden[i];if(!u||u.admin)return;var p=u.permisos||{},t=[];if(p.verCostos===false)t.push('sin costos');if(p.verCierre===false)t.push('cierre con PIN');if(u.descMax!=null)t.push('descuento hasta '+u.descMax+'%');
+  if(t.length&&!it.querySelector('.us-res')){var d=document.createElement('div');d.className='m us-res';d.style.color='#b45309';d.textContent='🔒 '+t.join(' · ');var a=it.querySelector('.actions');it.insertBefore(d,a);}});}}catch(e){}return r;};}
+
+/* Anotar también los PIN que ya pedía el Sistema (anular, devolver, límite de crédito) */
+var ctx='';
+if(typeof pedirPin==='function'){var pp0=pedirPin;pedirPin=async function(){var r=await pp0.apply(this,arguments);try{if(ajustes.pin&&!esDueno())anotar(ctx||'Acción con PIN','',!!r);}catch(e){}return r;};}
+['anularVenta','ncConfirmar','clLimiteOk'].forEach(function(fn){try{var f0=window[fn]||eval(fn);if(typeof f0!=='function')return;var nombres={anularVenta:'Anular venta',ncConfirmar:'Devolución (nota de crédito)',clLimiteOk:'Pasar límite de crédito'};
+ var w=async function(){ctx=nombres[fn];try{return await f0.apply(this,arguments);}finally{ctx='';}};eval(fn+'=w');}catch(e){}});
+
+function iniciar(){montarForm();aplicarCostos();}
+setInterval(iniciar,700);iniciar();
 })();
 </script>
 </body>
