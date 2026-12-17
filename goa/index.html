@@ -5039,7 +5039,8 @@ document.head.appendChild(st);
 try{habPendPintar()}catch(e){}
 })();
 </script>
-<script>/* GOA · Impresora fiscal The Factory HKA (protocolo directo por Web Serial) · v5
+<script>/* GOA · Impresora fiscal The Factory HKA (protocolo directo por Web Serial) · v6
+   - v6: verifica el monto a pagar con la impresora (S2) antes de cobrar y reimprime copias desde la memoria de auditoría.
    - v5: nota de crédito fiscal (devoluciones) y Reporte Z desde el cierre de caja.
    - Apagada por defecto. Se activa por equipo en Ajustes (se guarda en este navegador, no en la nube).
    - Al terminar una venta (F9) manda la factura a la impresora y guarda el número y serial que ella devuelve.
@@ -5073,7 +5074,7 @@ F.estado=function(){return enCola(async function(){if(!F.port)return null;var e=
 async function cmd(d,ms){F.buf=[];await escribir(trama(d));var r=await esperar(function(){var i=F.buf.findIndex(function(b){return b===ACK||b===NAK});return i<0?undefined:F.buf[i]},ms||8000);L('→ '+d+'  '+(r===ACK?'ACK':r===NAK?'NAK':'sin respuesta'));return r===ACK?'ACK':r===NAK?'NAK':null}
 async function lectura(d){F.buf=[];await escribir(trama(d));var r=await esperar(function(){var i=F.buf.indexOf(STX),j=F.buf.indexOf(ETX,i+1);return i<0||j<0||F.buf.length<j+2?undefined:F.buf.slice(i+1,j)},5000);try{await escribir(new Uint8Array([ACK]))}catch(e){}if(!r){L('Sin respuesta a '+d);return null}var t=String.fromCharCode.apply(null,r);L('← '+d+' ('+t.length+' caracteres): '+JSON.stringify(t));return t}
 F.comando=function(d){return enCola(function(){return cmd(d)})};
-F.diagnostico=function(){return enCola(async function(){if(!F.port){toast('Conecta primero la impresora.');return}F.crudo=true;L('===== DIAGNÓSTICO GOA fiscal v5 =====');try{var sg=await F.port.getSignals();L('Señales: CTS='+sg.clearToSend+' DSR='+sg.dataSetReady+' DCD='+sg.dataCarrierDetect+' RI='+sg.ringIndicator)}catch(e){L('Señales: no disponibles ('+e.message+')')}
+F.diagnostico=function(){return enCola(async function(){if(!F.port){toast('Conecta primero la impresora.');return}F.crudo=true;L('===== DIAGNÓSTICO GOA fiscal v6 =====');try{var sg=await F.port.getSignals();L('Señales: CTS='+sg.clearToSend+' DSR='+sg.dataSetReady+' DCD='+sg.dataCarrierDetect+' RI='+sg.ringIndicator)}catch(e){L('Señales: no disponibles ('+e.message+')')}
  for(var n=1;n<=3;n++){var r=await enqUnaVez(3000);L('Prueba ENQ #'+n+': '+(r?'responde 0x'+r.s1.toString(16)+'/0x'+r.s2.toString(16):'SIN RESPUESTA'));await new Promise(function(z){setTimeout(z,300)})}
  var t=await lectura('S1');L('S1: '+(t?'responde ('+t.length+' caracteres)':'SIN RESPUESTA'));if(t){var p=parseS1(t);L('S1 leído → factura '+p.factura+' · serial '+p.serial+' · campos '+p.campos)}
  var r3=await enqUnaVez(3000);L('ENQ después de S1: '+(r3?'responde':'SIN RESPUESTA'));
@@ -5091,7 +5092,7 @@ function comandosVenta(v){var tasa=+v.tasaUsada||+ajustes.tasa||0,redondea=ajust
  var pg=(v.pagos||[]).map(function(p){var bs=p.moneda==='USD'?(+p.equivalenteUSD||+p.monto||0)*tasa:(+p.monto||0);return {medio:medioDe(p.metodo),bs:r2(bs),txt:p.metodo}}).filter(function(p){return p.bs>0});
  if((+v.saldo||0)>0.005)pg.push({medio:medioDe('__credito'),bs:r2(v.saldo*tasa),txt:'Saldo a crédito'});
  if(!pg.length)pg.push({medio:medioDe('Efectivo Bs'),bs:0,txt:'Efectivo'});
- pg.forEach(function(p,i){if(i<pg.length-1)out.push(['2'+p.medio+pad(p.bs*100,12),'Pago parcial: '+p.txt]);else out.push(['1'+p.medio,'Pago y cierre: '+p.txt])});
+ pg.forEach(function(p,i){if(i<pg.length-1)out.push(['2'+p.medio+pad(p.bs*100,12),'Pago parcial: '+p.txt,{pago:1,medio:p.medio,bs:p.bs,txt:p.txt}]);else out.push(['1'+p.medio,'Pago y cierre: '+p.txt,{pago:1,medio:p.medio,bs:p.bs,txt:p.txt}])});
  return out}
 F.comandosVenta=comandosVenta;
 function esNC(v){return v&&v.tipoDocumento==='NOTA_CREDITO'}
@@ -5109,9 +5110,31 @@ function comandosNC(nc){var o=origDe(nc)||{},tasa=+nc.tasaUsada||+o.tasaUsada||+
  (nc.items||[]).forEach(function(it){var bs=(+it.precio||0)*tasa;bs=redondea?Math.round(bs):r2(bs);var q=Math.abs(+it.cantidad||0);out.push(['d'+(it.iva?'1':'0')+pad(bs*100,10)+pad(q*1000,8)+ascii(it.nombre||it.baseNombre||'Producto').slice(0,40),'Devuelve: '+(it.nombre||'Producto')])});
  if(nc.motivo)out.push(['@'+ascii('Motivo: '+nc.motivo).slice(0,40),'Motivo']);
  if(Math.abs(+nc.descuento||0)>0.0001){out.push(['3','Subtotal']);out.push(['q-'+pad(r2(Math.abs(nc.descuento)*tasa)*100,9),'Descuento'])}
- out.push(['1'+medioReembolso(nc),'Cierre de la nota de crédito']);
+ out.push(['1'+medioReembolso(nc),'Cierre de la nota de crédito',{pago:1,medio:medioReembolso(nc),bs:r2(Math.abs(+nc.total||0)*tasa),txt:'Reembolso'}]);
  return out}
 F.comandosNC=comandosNC;
+function parseS2(t){var p=String(t||'').split(/[\x0A\x0D\x20]+/).filter(Boolean);if(p[0]==='S2')p.shift();var monto=null,tipo=null;
+ if(p.length>=7&&/^\d+$/.test(p[4])){monto=+p[4]/100;tipo=p[6]}else if(t&&t.length>=90){var m=t.substr(74,17).trim();if(/^\d+$/.test(m))monto=+m/100}
+ return {monto:monto,tipo:tipo,bruto:t}}
+F.parseS2=parseS2;
+/* Antes del primer pago: pregunta a la impresora cuánto suma el documento (S2) y ajusta los pagos parciales si hay diferencia de redondeo */
+async function verificarS2(v,lista,i){var t=await lectura('S2');var s2=parseS2(t);if(s2.monto==null){L('S2 sin monto legible; se cobra con los montos del Sistema');return lista}
+ var pagos=lista.slice(i).filter(function(x){return x[2]&&x[2].pago}).map(function(x){return x[2]});var sist=r2(pagos.reduce(function(a,p){return a+p.bs},0));var dif=r2(s2.monto-sist);
+ v.fiscalS2={impresora:s2.monto,sistema:sist,dif:dif};L('S2: la impresora suma Bs '+s2.monto.toFixed(2)+' · el Sistema Bs '+sist.toFixed(2)+' · diferencia '+dif.toFixed(2));
+ if(Math.abs(dif)>Math.max(1,sist*0.01))toast('⚠️ La impresora suma Bs '+s2.monto.toFixed(2)+' y el Sistema Bs '+sist.toFixed(2)+'. Se cobra lo que dice la impresora; revisa precios e IVA.');
+ if(pagos.length<2||Math.abs(dif)<0.005)return lista;
+ if(!(s2.monto>0)||Math.abs(dif)>sist*0.25){L('S2: diferencia muy grande, no se tocan los pagos (revisar con HKA)');return lista}
+ var parciales=pagos.slice(0,-1),sp=parciales.reduce(function(a,p){return a+p.bs},0),ult=pagos[pagos.length-1],lim=r2(s2.monto-0.01);
+ if(sp>lim){var f=lim/sp;parciales.forEach(function(p){p.bs=Math.floor(p.bs*f*100)/100});L('Pagos parciales ajustados para no pasar el total de la impresora')}
+ var nuevos=parciales.map(function(p){return ['2'+p.medio+pad(p.bs*100,12),'Pago parcial: '+p.txt,p]});nuevos.push(['1'+ult.medio,'Pago y cierre: '+ult.txt,ult]);
+ return lista.slice(0,i).concat(lista.slice(i).filter(function(x){return!(x[2]&&x[2].pago)}),nuevos)}
+/* Reimpresión desde la memoria de auditoría de la impresora */
+function fecha7(iso){var d=new Date(iso+'T12:00:00');return '0'+String(d.getDate()).padStart(2,'0')+String(d.getMonth()+1).padStart(2,'0')+String(d.getFullYear()).slice(-2)}
+F.reimprimir=function(tipo,modo,desde,hasta){return enCola(async function(){if(!F.port){toast('Conecta primero la impresora fiscal.');return false}
+ var c;if(tipo==='U')c='RU00000000000000';else if(modo==='fecha'){if(!desde)return toast('Elige la fecha.'),false;c='R'+tipo.toLowerCase()+fecha7(desde)+fecha7(hasta||desde)}else{var a=parseInt(String(desde).replace(/\D/g,''),10),b=parseInt(String(hasta||desde).replace(/\D/g,''),10);if(!a)return toast('Escribe el número.'),false;if(b<a)b=a;c='R'+tipo+pad(a,7)+pad(b,7)}
+ if(tipo==='*'&&modo!=='fecha')c=c.replace('R*','R@');
+ toast('🖨️ Pidiendo la copia a la impresora…');var r=await cmd(c,30000);toast(r==='ACK'?'✅ La impresora está imprimiendo la copia.':'❌ La impresora no aceptó la reimpresión ('+c+').');return r==='ACK'})};
+F.copiaDe=function(v){if(!v||!v.fiscal||!v.fiscal.numero){toast('Esta venta no tiene número fiscal.');return}return F.reimprimir(esNC(v)?'C':'F','num',v.fiscal.numero,v.fiscal.numero)};
 F.imprimirVenta=function(v){return enCola(async function(){
  var nc=esNC(v),doc=nc?'nota de crédito':'factura';
  if(nc){var o=origDe(v);if(!o||!o.fiscal||!o.fiscal.numero){L('NC '+v.numero+': la factura original no salió por la impresora fiscal; no se imprime en la fiscal');toast('ℹ️ La factura original no se imprimió en la impresora fiscal, así que esta devolución tampoco va a la fiscal.');return false}}
@@ -5121,13 +5144,13 @@ F.imprimirVenta=function(v){return enCola(async function(){
  if(!e){if(await vive()){L('El estado no respondió, pero la impresora sí contesta (S1): se continúa');e={s1:0x60,s2:0x40}}else{v.fiscalPendiente=true;guardar(v);toast('⚠️ La impresora fiscal no responde. La venta quedó pendiente de imprimir.');return false}}
  if(e.s2!==0x40){v.fiscalPendiente=true;guardar(v);toast('⚠️ La impresora fiscal tiene un error (sin papel, tapa abierta…). Revísala y reintenta desde Ajustes.');return false}
  if(e.s1===0x41||e.s1===0x61||e.s1===0x69){v.fiscalPendiente=true;guardar(v);toast('⚠️ La impresora tiene una factura abierta. Anúlala desde Ajustes y reintenta.');return false}
- var lista=nc?comandosNC(v):comandosVenta(v);
- for(var i=0;i<lista.length;i++){var r=await cmd(lista[i][0]);if(r!=='ACK'){v.fiscalPendiente=true;v.fiscalError='Falló: '+lista[i][1];guardar(v);toast('❌ La impresora rechazó: '+lista[i][1]+'. Revisa Ajustes → Impresora fiscal.');return false}}
+ var lista=nc?comandosNC(v):comandosVenta(v),s2hecho=false;
+ for(var i=0;i<lista.length;i++){if(!s2hecho&&lista[i][2]&&lista[i][2].pago){s2hecho=true;try{lista=await verificarS2(v,lista,i)}catch(e){L('S2: '+e.message)}}var r=await cmd(lista[i][0]);if(r!=='ACK'){v.fiscalPendiente=true;v.fiscalError='Falló: '+lista[i][1];guardar(v);toast('❌ La impresora rechazó: '+lista[i][1]+'. Revisa Ajustes → Impresora fiscal.');return false}}
  await new Promise(function(z){setTimeout(z,400)});
  var e2=await leerEnq();if(e2&&(e2.s1===0x41||e2.s1===0x61||e2.s1===0x69)){L('La factura quedó abierta: se envía el cierre 199');var r9=await cmd('199');if(r9!=='ACK'){v.fiscalPendiente=true;v.fiscalError='No cerró (199)';guardar(v);toast('❌ La impresora no cerró la factura. Revisa Ajustes → Impresora fiscal.');return false}}
  var t=await lectura('S1');var s1=t?parseS1(t):null;
  if(s1&&s1.serial)F.serial=s1.serial;
- v.fiscal={numero:s1?(nc?s1.notaCredito:s1.factura):'',serial:s1?s1.serial:'',fecha:new Date().toISOString(),tipo:nc?'NC':'FAC'};L((nc?'Nota de crédito':'Factura')+' fiscal guardada: N° '+v.fiscal.numero+' · serial '+v.fiscal.serial);
+ v.fiscal={numero:s1?(nc?s1.notaCredito:s1.factura):'',serial:s1?s1.serial:'',fecha:new Date().toISOString(),tipo:nc?'NC':'FAC'};if(v.fiscalS2){v.fiscal.s2=v.fiscalS2;delete v.fiscalS2}L((nc?'Nota de crédito':'Factura')+' fiscal guardada: N° '+v.fiscal.numero+' · serial '+v.fiscal.serial);
  if(v.fiscal.numero)v.numeroControlFiscal=v.fiscal.numero;
  delete v.fiscalPendiente;delete v.fiscalError;guardar(v);
  toast('✅ '+(nc?'Nota de crédito':'Factura')+' fiscal N° '+(v.fiscal.numero||'?')+' impresa');return true})};
@@ -5177,9 +5200,12 @@ function montar(){var aj=document.getElementById('panel-ajustes');if(!aj||docume
  '<div id="fsEstado" style="margin:8px 0;font-weight:700"></div><div id="fsPend" style="color:#b45309;font-weight:700"></div>'+
  '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"><button type="button" class="btn-primary btn-sm" id="fsCon">🔌 Conectar / cambiar puerto</button><button type="button" class="btn-outline btn-sm" id="fsEst">📋 Probar estado</button><button type="button" class="btn-outline btn-sm" id="fsX">Reporte X</button><button type="button" class="btn-outline btn-sm" id="fsZ">Reporte Z</button><button type="button" class="btn-outline btn-sm" id="fsRe">Reintentar pendientes</button><button type="button" class="btn-outline btn-sm" id="fsAn">Anular factura abierta</button></div>'+
  '<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">Formas de pago en la impresora</summary><div style="font-size:12px;color:var(--muted);margin:4px 0">Número de forma de pago (01 a 19) que usa la impresora para cada forma de pago de GOA.</div><div id="fsMedios" style="max-width:360px"></div><button type="button" class="btn-outline btn-sm" id="fsProg" style="margin-top:6px">Programar nombres en la impresora</button></details>'+
- '<details style="margin-top:6px" open><summary style="cursor:pointer;font-weight:700">Opciones técnicas y registro <small style="font-weight:400;color:var(--muted)">· módulo fiscal v5</small></summary><div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0"><button type="button" class="btn-primary btn-sm" id="fsDiag">🔍 Diagnóstico completo</button><button type="button" class="btn-outline btn-sm" id="fsCop">📋 Copiar registro</button></div><label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="fsZCierre"> Preguntar por el Reporte Z al cerrar el cierre de caja (Alt+X)</label><label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="fsFlujo"> Usar control de flujo RTS/CTS</label><pre id="fsLog" style="max-height:200px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:8px;border-radius:8px;font-size:12px;white-space:pre-wrap"></pre></details>';
+ '<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">Reimprimir copia desde la impresora</summary><div style="font-size:12px;color:var(--muted);margin:4px 0">Saca de nuevo un documento guardado en la memoria de la impresora (sale como COPIA).</div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end"><label style="font-size:12px">Documento<select id="fsRTipo"><option value="F">Facturas</option><option value="C">Notas de crédito</option><option value="Z">Reportes Z</option><option value="X">Reportes X</option><option value="S">Facturas y notas</option><option value="U">Último documento</option></select></label><label style="font-size:12px">Buscar por<select id="fsRModo"><option value="num">Número</option><option value="fecha">Fecha</option></select></label><label style="font-size:12px">Desde<input id="fsRDesde" style="width:120px"></label><label style="font-size:12px">Hasta<input id="fsRHasta" style="width:120px"></label><button type="button" class="btn-outline btn-sm" id="fsRBtn">🖨️ Reimprimir</button></div></details>'+
+ '<details style="margin-top:6px" open><summary style="cursor:pointer;font-weight:700">Opciones técnicas y registro <small style="font-weight:400;color:var(--muted)">· módulo fiscal v6</small></summary><div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0"><button type="button" class="btn-primary btn-sm" id="fsDiag">🔍 Diagnóstico completo</button><button type="button" class="btn-outline btn-sm" id="fsCop">📋 Copiar registro</button></div><label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="fsZCierre"> Preguntar por el Reporte Z al cerrar el cierre de caja (Alt+X)</label><label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="fsFlujo"> Usar control de flujo RTS/CTS</label><pre id="fsLog" style="max-height:200px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:8px;border-radius:8px;font-size:12px;white-space:pre-wrap"></pre></details>';
  aj.appendChild(d);
  document.getElementById('fsActiva').onchange=function(){var c=cfg();c.activa=this.checked;guardarCfg(c);toast(this.checked?'Impresora fiscal activada en este equipo':'Impresora fiscal desactivada');if(this.checked)autoConectar();pintar()};
+ var rm=document.getElementById('fsRModo');rm.onchange=function(){var f=rm.value==='fecha';['fsRDesde','fsRHasta'].forEach(function(id){var e=document.getElementById(id);e.type=f?'date':'text';e.value='';e.placeholder=f?'':'N°'})};rm.onchange();
+ document.getElementById('fsRBtn').onclick=function(){F.reimprimir(document.getElementById('fsRTipo').value,rm.value,document.getElementById('fsRDesde').value,document.getElementById('fsRHasta').value)};
  document.getElementById('fsZCierre').checked=cfg().zAlCerrar!==false;document.getElementById('fsZCierre').onchange=function(){var c=cfg();c.zAlCerrar=this.checked;guardarCfg(c)};
  document.getElementById('fsFlujo').onchange=function(){var c=cfg();c.rtscts=this.checked;guardarCfg(c);toast('Reconecta la impresora para aplicar el cambio')};
  document.getElementById('fsCon').onclick=F.conectar;
@@ -5223,7 +5249,7 @@ function todo(){try{pintarExtra()}catch(e){}try{medio()}catch(e){}}
 todo();setInterval(todo,700);
 })();
 </script>
-<script>/* GOA · Listados (reportes imprimibles y Excel) + barra de atajos plegable · v2 */
+<script>/* GOA · Listados (reportes imprimibles y Excel) + barra de atajos plegable · v3 */
 (function(){
 'use strict';
 function $(id){return document.getElementById(id);}
@@ -5245,7 +5271,7 @@ function signo(v){return 1;} /* las notas de crédito ya se guardan en negativo 
 function estadoV(v){if(v.anulada)return'Anulada'+(v.anuladaFecha?' el '+dia(v.anuladaFecha):'');if(esNC(v))return'Nota de crédito'+(v.facturaAfectada?' (fact. N° '+String(v.facturaAfectada).padStart(5,'0')+')':'');var t=(+v.saldo||0)>0.005?'Debe $'+n2(v.saldo):'Pagada';if((+v.descuento||0)>0.005)t+=' · desc. $'+n2(v.descuento);var d=devueltoDe(v);if(d)t+=' · devuelto $'+n2(d);return t;}
 function devueltoDe(v){var t=0;L('ventas').forEach(function(x){if(esNC(x)&&!x.anulada&&(x.facturaAfectadaId===v.id))t+=Math.abs(+x.total||0);});return t;}
 function listaItems(v){return (v.items||[]).map(function(it){return (it.nombre||'')+' ×'+nq(Math.abs(+it.cantidad||0));}).join(', ');}
-function botones(v){return '<button class="btn-outline btn-sm" onclick="GOAListados.ver(\''+v.id+'\')">👁️ Ver</button> <button class="btn-outline btn-sm" onclick="GOAListados.imprimirVenta(\''+v.id+'\')">🖨️ Imprimir</button>';}
+function botones(v){return '<button class="btn-outline btn-sm" onclick="GOAListados.ver(\''+v.id+'\')">👁️ Ver</button> <button class="btn-outline btn-sm" onclick="GOAListados.imprimirVenta(\''+v.id+'\')">🖨️ Imprimir</button>'+(v.fiscal&&v.fiscal.numero&&window.GOAFiscal&&GOAFiscal.copiaDe?' <button class="btn-outline btn-sm" title="Copia desde la impresora fiscal" onclick="GOAListados.copiaFiscal(\''+v.id+'\')">🧾 Copia fiscal</button>':'');}
 function ventasValidas(desde,hasta){return L('ventas').filter(function(v){return v&&!v.anulada&&enRango(v.fecha,desde,hasta);});}
 function prodPorId(id){var p=L('productos');for(var i=0;i<p.length;i++)if(p[i].id===id)return p[i];return null;}
 function provNombres(p){var ps=L('proveedores'),r=[];(p.proveedores||[]).forEach(function(x){var id=typeof x==='object'?(x.id||x.proveedorId):x;var f=ps.find(function(q){return q.id===id;});if(f)r.push(f.nombre);else if(x&&x.nombre)r.push(x.nombre);});if(p.proveedorId){var f=ps.find(function(q){return q.id===p.proveedorId;});if(f&&r.indexOf(f.nombre)<0)r.push(f.nombre);}return r;}
@@ -5459,6 +5485,7 @@ function verCliente(k){var m=R.clientes._m||{},r=m[k];if(!r)return;var vs=L('ven
 
 function cerrarCli(){var o=$('lsCliModal');if(o)o.remove();}
 window.GOAListados={render:render,imprimir:imprimir,excel:excel,cliente:verCliente,
+ copiaFiscal:function(id){var v=L('ventas').find(function(x){return x.id===id;});if(v&&window.GOAFiscal)GOAFiscal.copiaDe(v);},
  ver:function(id){cerrarCli();try{visualizarFactura(id);}catch(e){aviso('No se pudo mostrar la factura.');}},
  imprimirVenta:function(id){cerrarCli();try{reimprimirFactura(id);}catch(e){aviso('No se pudo imprimir.');}},
  porCambio:function(){var p=vf('lsPor');$('lsQw').style.display=(p==='prod'||p==='cli')?'':'none';$('lsUw').style.display=p==='usu'?'':'none';var q=$('lsQ');if(q)q.placeholder=p==='cli'?'Nombre o cédula del cliente':'Nombre o código del producto';},
