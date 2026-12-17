@@ -1,4 +1,4 @@
-/* GOA · Listados (reportes imprimibles y Excel) + barra de atajos plegable · v5 */
+/* GOA · Listados (reportes imprimibles y Excel) + barra de atajos plegable · v6 */
 (function(){
 'use strict';
 function $(id){return document.getElementById(id);}
@@ -184,7 +184,25 @@ R.pin={t:'🔐 Autorizaciones con PIN',
  run:function(){var de=vf('lsDesde'),ha=vf('lsHasta'),e=vf('lsEst');var b=(window.GOASeg?GOASeg.bitacora():[]).filter(function(x){return enRango(x.fecha,de,ha)&&(!e||!x.ok);}).reverse();
   return {cols:['Fecha','Usuario','Acción','Detalle','Resultado'],filas:b.map(function(x){return [diaHora(x.fecha),x.usuario||'',x.accion||'',x.detalle||'',x.ok?'✅ Autorizado':'❌ No autorizado'];}),tot:['Total: '+b.length,'','','',''],nota:'Se guarda en cada computadora: revisa este listado en cada caja.'};}};
 
-var ORDEN=['ventas','ventasprod','devol','anuladas','descuentos','proveedores','cxp','cxc','mov','productos','existencia','clientes','compuestos','fallas','pin'];
+function compactoL(t){return window.GOAImportar?GOAImportar.compacto(t):norm(t).replace(/[^a-z0-9]/g,'');}
+R.repetidos={t:'🧹 Productos repetidos',
+ f:function(){return '<label style="flex:2">Buscar<input type="search" id="lsQ" placeholder="Nombre"></label>';},
+ run:function(){var q=norm(vf('lsQ')),g={};L('productos').forEach(function(p){if(p.combo||p.servicio)return;var k=compactoL(p.nombre);if(!k)return;(g[k]=g[k]||[]).push(p);});
+  var filas=[],grp=[],n=0;Object.keys(g).sort().forEach(function(k){var ps=g[k];if(ps.length<2)return;if(q&&!ps.some(function(p){return norm(p.nombre).indexOf(q)>=0;}))return;n++;
+   grp.push(filas.length);filas.push([ps[0].nombre+' ('+ps.length+')','','','','','']);
+   ps.forEach(function(p){filas.push([p.nombre,p.codigo||'',p.categoria||'',nq(p.stock),n2(p.costo),n2(p.precio)]);});});
+  return {cols:['Producto','Código','Categoría','Existencia','Costo $','Precio $'],num:[3,4,5],filas:filas,grupos:grp,tot:[n+' grupo(s) de repetidos','','','','',''],
+   nota:'Son productos con el mismo nombre escrito distinto (espacios, mayúsculas, acentos). Normalmente el bueno es el que tiene existencia; el otro se puede borrar desde Productos.'};}};
+R.presrev={t:'📦 Presentaciones para revisar',
+ f:function(){return '<label>Mostrar<select id="lsEst"><option value="todo">Todo lo raro</option><option value="perdida">Solo con pérdida</option></select></label>';},
+ run:function(){var e=vf('lsEst'),filas=[];L('productos').forEach(function(p){(p.presentaciones||[]).forEach(function(pr){var fac=+pr.factor||1,pu=(+pr.precio||0)/fac,base=+p.precio||0,co=+p.costo||0;if(!(pr.precio>0))return;
+   var perd=co>0&&pu<co-0.001,dif=base>0?(pu-base)/base*100:0,raro=fac===1?Math.abs(dif)>0.5:Math.abs(dif)>25;
+   if(e==='perdida'?!perd:!(perd||raro))return;
+   filas.push([p.nombre,pr.nombre||'',nq(fac),n2(pr.precio),n2(pu),n2(base),n2(co),perd?'Vende con pérdida':(fac===1?'Unidad distinta al precio base':'Lejos del precio base')]);});});
+  return {cols:['Producto','Presentación','Factor','Precio pres. $','Precio por unidad $','Precio base $','Costo $','Motivo'],num:[2,3,4,5,6],filas:filas,tot:['Total: '+filas.length,'','','','','','',''],
+   nota:'Para corregir: abre el producto en Productos y ajusta la presentación. Si vuelves a importar el Excel, la Unidad toma sola el precio base.'};}};
+
+var ORDEN=['ventas','ventasprod','devol','anuladas','descuentos','proveedores','cxp','cxc','mov','productos','existencia','clientes','compuestos','fallas','repetidos','presrev','pin'];
 
 /* ---------- Pintar ---------- */
 function tablaHTML(r,paraImprimir){
