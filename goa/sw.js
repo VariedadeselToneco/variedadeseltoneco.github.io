@@ -1,6 +1,7 @@
 /* GOA Business — service worker: la app funciona sin internet */
 const VERSION = 'goa-v1.0.20-b';
-const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/favicon-48.png', './icons/apple-touch-icon.png', './privacidad.html'];
+const MODULOS = ['ajustes-producto','habladores','fiscal','caja-pagos','listados','cajero','radar','contingencia','serie-caja'].map(n=>'./modulos/'+n+'.js');   // partes legibles del Sistema (goa/modulos)
+const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/favicon-48.png', './icons/apple-touch-icon.png', './privacidad.html', ...MODULOS];
 const SDK = /^https:\/\/www\.gstatic\.com\/firebasejs\//;   // librería de la nube: se guarda para abrir sin internet
 
 self.addEventListener('install', e=>{
@@ -18,6 +19,12 @@ self.addEventListener('fetch', e=>{
     return;
   }
   if(url.origin!==location.origin) return;            // tasa BCV, WhatsApp, etc.: siempre por internet
+  if(url.pathname.indexOf('/modulos/')>=0){            // módulos: primero internet (así un cambio llega enseguida), si no hay, la copia guardada
+    const clave = url.origin + url.pathname;
+    e.respondWith(fetch(req,{cache:'no-cache'}).then(r=>{ if(r && r.ok){ const cp = r.clone(); caches.open(VERSION).then(c=>c.put(clave, cp)); } return r; })
+      .catch(()=>caches.match(clave)));
+    return;
+  }
   if(req.mode==='navigate'){                           // la página: primero internet (para recibir actualizaciones), si no hay, la copia guardada
     e.respondWith(fetch(req).then(r=>{ const cp = r.clone(); caches.open(VERSION).then(c=>c.put('./index.html', cp)); return r; })
       .catch(()=>caches.match('./index.html')));
