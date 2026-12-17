@@ -112,6 +112,43 @@ function revisar(silencio){var l=porVencer(),h=$('panel-home');var b=$('goaRecBa
  if(b)b.innerHTML='🔔 <b>Facturas de compra por vencer</b><br>'+txt.join('<br>');
  if(!silencio){var k='goa_rec_avisado_'+new Date().toISOString().slice(0,10);try{if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');aviso('🔔 Tienes '+l.length+' factura(s) de compra por vencer. Míralas en Inicio.');}}catch(e){}}}
 
+
+/* ---------- 6. Ficha rápida: ver montos en $ o en Bs ---------- */
+var MK='goa_ap_mon';
+function apMon(){try{return localStorage.getItem(MK)==='Bs'?'Bs':'$';}catch(e){return '$';}}
+function tasa(){try{return +ajustes.tasa||0;}catch(e){return 0;}}
+function nTxt(t){t=String(t||'').replace(/[^0-9.,-]/g,'');if(t.indexOf(',')>=0)t=t.replace(/\./g,'').replace(',','.');return parseFloat(t);}
+function bs(x){var t=tasa();if(!t||!(x>0))return '';try{return 'Bs '+fmtBs(x*t);}catch(e){return 'Bs '+Math.round(x*t);}}
+function nota(el,txt,grande){if(!el)return;var n=el.nextElementSibling;if(!n||!n.classList||!n.classList.contains('goa-apbs')){n=document.createElement('div');n.className='goa-apbs';el.parentNode.insertBefore(n,el.nextSibling);}
+ n.style.cssText='font-weight:800;color:#1d4ed8;font-size:'+(grande?'15px':'12px')+';margin-top:2px';if(n.textContent!==txt)n.textContent=txt;n.style.display=txt?'':'none';}
+var pintandoAp=false;
+function pintarAp(){var m=$('ajustePvpModal');if(!m||pintandoAp)return;pintandoAp=true;
+ try{var sw=$('goaApMon');
+  if(!sw){var nom=$('apNombre');if(!nom)return;sw=document.createElement('div');sw.id='goaApMon';sw.className='goa-ppm';sw.style.margin='6px 0';
+   sw.innerHTML='<span style="font-size:12px;color:var(--muted);align-self:center">Ver en:</span><button type="button" data-m="$">$ Dólares</button><button type="button" data-m="Bs">Bs Bolívares</button>';
+   nom.parentNode.insertBefore(sw,nom.nextSibling);
+   sw.addEventListener('click',function(e){var b=e.target.closest('button[data-m]');if(!b)return;try{localStorage.setItem(MK,b.dataset.m);}catch(x){}pintandoAp=false;pintarAp();});}
+  var mon=apMon();sw.querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b.dataset.m===mon);});
+  var en=mon==='Bs';
+  [['apCostoNue',1],['fcCostoCalc',1],['apPvp',1]].forEach(function(x){var el=$(x[0]);if(!el)return;var raw=el.value,v=nTxt(raw);
+   var esBs=/Bs/i.test(raw);nota(el,en&&v>0?(esBs?'':bs(v)):'',true);});
+  var g=$('apGan');if(g){var mm=/\$\s*([\d.,]+)/.exec(g.textContent);var gb=g.querySelector('.goa-apgb');
+   if(en&&mm){if(!gb){gb=document.createElement('span');gb.className='goa-apgb';g.appendChild(gb);}var t=' · '+bs(nTxt(mm[1]));if(gb.textContent!==t)gb.textContent=t;}else if(gb)gb.remove();}
+  var a=$('apCostoAntTxt');if(a){var ma=/\$\s*([\d.,]+)/.exec(a.textContent);var ab=a.querySelector('.goa-apgb');
+   if(en&&ma){if(!ab){ab=document.createElement('span');ab.className='goa-apgb';a.appendChild(ab);}var ta=' · '+bs(nTxt(ma[1]));if(ab.textContent!==ta)ab.textContent=ta;}else if(ab)ab.remove();}
+  var fp=$('fcPres');if(fp)fp.querySelectorAll('tbody tr').forEach(function(tr){var td=tr.children;if(td.length<5)return;
+   var c=td[2],pv=td[4].querySelector('input');
+   var cs=c.querySelector('.goa-apbs');var cv=nTxt(c.firstChild&&c.firstChild.nodeType===3?c.firstChild.textContent:c.textContent);
+   if(en&&cv>0){if(!cs){cs=document.createElement('div');cs.className='goa-apbs';cs.style.cssText='font-size:11px;font-weight:700;color:#1d4ed8';c.appendChild(cs);}var t1=bs(cv);if(cs.textContent!==t1)cs.textContent=t1;}else if(cs)cs.remove();
+   if(pv)nota(pv,en&&nTxt(pv.value)>0?bs(nTxt(pv.value)):'',false);});
+  var th=m.querySelectorAll('#fcPres th');
+ }catch(e){console.error(e);}finally{pintandoAp=false;}}
+document.addEventListener('input',function(e){if(e.target&&e.target.closest&&e.target.closest('#ajustePvpModal'))setTimeout(pintarAp,0);},true);
+document.addEventListener('change',function(e){if(e.target&&e.target.closest&&e.target.closest('#ajustePvpModal'))setTimeout(pintarAp,0);},true);
+new MutationObserver(function(ms){if(pintandoAp)return;for(var i=0;i<ms.length;i++){var t=ms[i].target;if(t.closest&&(t.closest('.goa-apbs')||t.closest('.goa-apgb')||t.closest('#goaApMon')))continue;
+  var m=$('ajustePvpModal');if(m&&m.classList.contains('show')){setTimeout(pintarAp,0);return;}}})
+ .observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+
 /* ---------- arranque ---------- */
 document.addEventListener('keydown',function(e){var t=e.target;if(!t||e.key!=='Enter')return;
  if(t.id==='cfCant'){e.preventDefault();var c=$('cfCosto');if(c){c.focus();try{c.select();}catch(x){}}}
