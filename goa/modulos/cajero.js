@@ -23,6 +23,7 @@ var S={
   if(que==='costos')return p.verCostos!==false;
   if(que==='cierre')return p.verCierre!==false;
   if(que==='nivel')return p.cambiarNivel!==false;
+  if(que==='stock')return p.verStock!=null?p.verStock!==false:p.verCostos!==false;
   return true;},
  descMax:function(){if(esDueno())return null;var u=U();if(!u||u.descMax==null||u.descMax==='')return null;var n=+u.descMax;return isNaN(n)?null:n;},
  /* Pide el PIN del encargado. motivo: texto que se muestra y se anota. */
@@ -66,7 +67,7 @@ if(typeof cierreAbrir==='function'){var ca0=cierreAbrir;cierreAbrir=async functi
  return ca0.apply(self,args);};}
 
 /* ---------- Ocultar costos y ganancias ---------- */
-function aplicarCostos(){var no=!S.puede('costos');document.body.classList.toggle('goa-sin-costos',no);
+function aplicarCostos(){var no=!S.puede('costos');document.body.classList.toggle('goa-sin-costos',no);document.body.classList.toggle('goa-sin-stock',!S.puede('stock'));
  var m=$('cierreModal');if(m)m.querySelectorAll('.dk').forEach(function(d){var lb=d.querySelector('.dk-lb');if(lb&&/ganancia|utilidad/i.test(lb.textContent))d.style.display=no?'none':'';});}
 if(typeof cierrePintar==='function'){var cp0=cierrePintar;cierrePintar=function(){var r=cp0.apply(this,arguments);try{aplicarCostos();}catch(e){}return r;};}
 var st=document.createElement('style');
@@ -79,8 +80,8 @@ var TABS_CAJERO=['facturar'];
 var TABS_ENCARGADO=['facturar','credito','cxcobrar','comandas','cotizar','productos','inventario','habladores','caja'];
 function perfil(tipo){var tabs=tipo==='cajero'?TABS_CAJERO:TABS_ENCARGADO;var adm=$('usAdmin');if(adm&&adm.checked){adm.checked=false;var pb=$('permBox');if(pb)pb.style.display='block';}
  document.querySelectorAll('.permchk').forEach(function(c){c.checked=tabs.indexOf(c.getAttribute('data-perm'))>=0;});
- $('usVerCostos').checked=tipo!=='cajero';$('usVerCierre').checked=tipo!=='cajero';$('usCambiarNivel').checked=tipo!=='cajero';$('usDescMax').value=tipo==='cajero'?'0':'';
- toast(tipo==='cajero'?'Perfil Cajero aplicado: solo vender, sin costos, cierre con PIN, descuentos con PIN.':'Perfil Encargado aplicado.');}
+ $('usVerCostos').checked=tipo!=='cajero';if($('usVerStock'))$('usVerStock').checked=tipo!=='cajero';$('usVerCierre').checked=tipo!=='cajero';$('usCambiarNivel').checked=tipo!=='cajero';$('usDescMax').value=tipo==='cajero'?'0':'';
+ toast(tipo==='cajero'?'Perfil Cajero aplicado: solo vender, sin costos ni existencias, cierre con PIN, descuentos con PIN.':'Perfil Encargado aplicado.');}
 S.perfil=perfil;
 function montarForm(){var f=$('usuarioForm');if(!f||!$('permBox')||$('usCtrl'))return;
  var id=(typeof usuarioEdit!=='undefined')?usuarioEdit:null,u=null;try{u=id?usuarios.find(function(x){return x.id===id;}):null;}catch(e){}
@@ -89,6 +90,7 @@ function montarForm(){var f=$('usuarioForm');if(!f||!$('permBox')||$('usCtrl'))r
  box.innerHTML='<div class="us-perfiles"><button type="button" class="btn-outline btn-sm" onclick="GOASeg.perfil(\'cajero\')">🧾 Perfil Cajero</button><button type="button" class="btn-outline btn-sm" onclick="GOASeg.perfil(\'encargado\')">🧑‍💼 Perfil Encargado</button></div>'+
   '<div class="us-ctrl"><div style="font-size:12px;color:var(--muted);margin-bottom:2px">Controles (si no tiene permiso, se pide el PIN del encargado)</div>'+
   '<label><input type="checkbox" id="usVerCostos"'+(p.verCostos===false?'':' checked')+'> Ver costos y ganancias</label>'+
+  '<label><input type="checkbox" id="usVerStock"'+((p.verStock!=null?p.verStock===false:p.verCostos===false)?'':' checked')+'> Ver existencias (stock) en la caja</label>'+
   '<label><input type="checkbox" id="usVerCierre"'+(p.verCierre===false?'':' checked')+'> Ver el cierre de caja sin PIN</label>'+
   '<label><input type="checkbox" id="usCambiarNivel"'+(p.cambiarNivel===false?'':' checked')+'> Cambiar a precio al mayor u oferta en la caja sin PIN</label>'+
   '<label>Descuento máximo sin PIN <input type="number" id="usDescMax" min="0" max="100" step="0.5" style="width:80px" placeholder="sin límite" value="'+(u&&u.descMax!=null&&u.descMax!==''?u.descMax:'')+'"> %</label></div>';
@@ -96,16 +98,16 @@ function montarForm(){var f=$('usuarioForm');if(!f||!$('permBox')||$('usCtrl'))r
  var pc=box.querySelector('.us-ctrl');pb.appendChild(pc);}
 if(typeof usuarioGuardar==='function'){var ug0=usuarioGuardar;usuarioGuardar=function(){
  var vc=$('usVerCostos'),vr=$('usVerCierre'),vn=$('usCambiarNivel'),dm=$('usDescMax'),nom=(($('usNom')||{}).value||'').trim(),edit=(typeof usuarioEdit!=='undefined')?usuarioEdit:null;
- var datos=vc?{verCostos:vc.checked,verCierre:vr.checked,cambiarNivel:vn?vn.checked:true,descMax:dm.value===''?null:Math.max(0,Math.min(100,+dm.value||0))}:null;
+ var vs=$('usVerStock');var datos=vc?{verStock:vs?vs.checked:vc.checked,verCostos:vc.checked,verCierre:vr.checked,cambiarNivel:vn?vn.checked:true,descMax:dm.value===''?null:Math.max(0,Math.min(100,+dm.value||0))}:null;
  var antes=null;try{antes=usuarios.map(function(x){return x.id;});}catch(e){}
  var r=ug0.apply(this,arguments);
  try{if(datos){var u=edit?usuarios.find(function(x){return x.id===edit;}):usuarios.find(function(x){return antes.indexOf(x.id)<0;})||usuarios.filter(function(x){return x.nombre===nom;}).pop();
-  if(u){u.permisos=u.permisos||{};u.permisos.verCostos=datos.verCostos;u.permisos.verCierre=datos.verCierre;u.permisos.cambiarNivel=datos.cambiarNivel;if(datos.descMax==null)delete u.descMax;else u.descMax=datos.descMax;usuariosSave();renderUsuarios();
+  if(u){u.permisos=u.permisos||{};u.permisos.verCostos=datos.verCostos;u.permisos.verStock=datos.verStock;u.permisos.verCierre=datos.verCierre;u.permisos.cambiarNivel=datos.cambiarNivel;if(datos.descMax==null)delete u.descMax;else u.descMax=datos.descMax;usuariosSave();renderUsuarios();
    if(window.usuarioActual&&window.usuarioActual.id===u.id)window.usuarioActual=u;aplicarCostos();}}}catch(e){console.error(e);}
  return r;};}
 /* Resumen de controles en la lista de usuarios */
 if(typeof renderUsuarios==='function'){var ru0=renderUsuarios;renderUsuarios=function(){var r=ru0.apply(this,arguments);try{var l=$('usuariosLista');if(l){var orden=usuarios.slice().sort(function(a,b){return nomDe(a).localeCompare(nomDe(b));});
- l.querySelectorAll('.item').forEach(function(it,i){var u=orden[i];if(!u||u.admin)return;var p=u.permisos||{},t=[];if(p.verCostos===false)t.push('sin costos');if(p.verCierre===false)t.push('cierre con PIN');if(p.cambiarNivel===false)t.push('precio mayor/oferta con PIN');if(u.descMax!=null)t.push('descuento hasta '+u.descMax+'%');
+ l.querySelectorAll('.item').forEach(function(it,i){var u=orden[i];if(!u||u.admin)return;var p=u.permisos||{},t=[];if(p.verCostos===false)t.push('sin costos');if(p.verStock!=null?p.verStock===false:p.verCostos===false)t.push('sin existencias');if(p.verCierre===false)t.push('cierre con PIN');if(p.cambiarNivel===false)t.push('precio mayor/oferta con PIN');if(u.descMax!=null)t.push('descuento hasta '+u.descMax+'%');
   if(t.length&&!it.querySelector('.us-res')){var d=document.createElement('div');d.className='m us-res';d.style.color='#b45309';d.textContent='🔒 '+t.join(' · ');var a=it.querySelector('.actions');it.insertBefore(d,a);}});}}catch(e){}return r;};}
 
 /* Anotar también los PIN que ya pedía el Sistema (anular, devolver, límite de crédito) */
