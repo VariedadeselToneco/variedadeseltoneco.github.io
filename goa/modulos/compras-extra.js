@@ -25,38 +25,69 @@ css.textContent='#goaIngModal input,#goaIngModal select,#goaPrModal input{font-s
  '#goaRecBanner{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}#goaRecBanner b{color:#7c2d12}';
 document.head.appendChild(css);
 
-/* ---------- 1. Ventana "Ingresar a la compra" ----------
-   Escanear o buscar + Enter (o Añadir) abre la misma ventana siempre:
-   Entra como (presentación) · Cantidad · Costo de esa presentación (automático) · Total.
-   Cambiar cualquiera recalcula los otros. Enter agrega. */
+/* ---------- 1. Ficha "Ingresar a la compra" (todo en una ventana) ----------
+   Escanear o buscar + Enter (o Añadir) abre siempre esta ficha:
+   - Exento/IVA (se toca para cambiar; se guarda en el producto).
+   - Entra como (presentación) · Cantidad · Costo de esa presentación (automático) · Total.
+   - Por unidad base: Costo · [IVA · Costo con IVA] · % Utilidad · PVP (+ Bs). Utilidad y PVP enlazados.
+   - Factor de conversión: cada presentación con costo, % utilidad y PVP; y agregar una nueva.
+   Enter agrega a la compra con esos precios (se aplican al dar entrada). */
 function opsDe(p){try{return presCompraOps(p)||[];}catch(e){return [];}}
 function fCant(x){try{return fmtCant(x);}catch(e){return String(x);}}
 function etq(o,p){var u=p.unidad||'und';return o.factor===1&&!o.nombre?'Unidad ('+u+')':o.nombre+' — trae '+fCant(o.factor)+' '+u;}
 function monC(){return v('cfMoneda')==='Bs'?'Bs':'$';}
 function aMon(usd){var t=+ajustes.tasa||0;return monC()==='Bs'?usd*t:usd;}
+function aUSD(x){var t=+ajustes.tasa||0;return monC()==='Bs'?(t?x/t:0):x;}
 function r(x,d){return +(+x).toFixed(d==null?2:d);}
+function bsDe(x){var t=+ajustes.tasa||0;if(!t||!(x>0))return '';try{return 'Bs '+fmtBs(x*t);}catch(e){return 'Bs '+Math.round(x*t);}}
+function UP(c,p){try{return goaUP(c,p);}catch(e){return p?(p-c)/p*100:0;}}
+function PUf(c,u){try{return goaPU(c,u);}catch(e){return c/(1-u/100);}}
 var ing=null;
 function modalIng(){var m=$('goaIngModal');if(m)return m;m=document.createElement('div');m.id='goaIngModal';m.className='pm-ov';
- m.innerHTML='<div class="pm-box" style="width:520px;max-width:96vw"><div class="pm-head"><span>📥 Ingresar a la compra</span><button class="pm-x" type="button" data-x>✕</button></div>'+
- '<div style="padding:12px 14px"><div id="giNom" style="font-weight:800;font-size:16px"></div><div id="giIva" style="margin:4px 0 8px"></div>'+
- '<label>Entra como</label><select id="giPres"></select>'+
+ m.innerHTML='<div class="pm-box" style="width:640px;max-width:97vw"><div class="pm-head"><span>📥 Ingresar a la compra</span><button class="pm-x" type="button" data-x>✕</button></div>'+
+ '<div style="padding:12px 14px;max-height:80vh;overflow:auto"><div id="giNom" style="font-weight:800;font-size:16px"></div><div id="giIva" style="margin:4px 0 8px"></div>'+
+ '<div id="giPresBox"><label>Entra como</label><select id="giPres"></select></div>'+
  '<div class="row" style="margin-top:6px"><div><label>Cantidad</label><input id="giCant" type="number" step="any" min="0" inputmode="decimal"></div>'+
  '<div><label id="giCostoLbl">Costo</label><input id="giCosto" type="number" step="any" min="0" inputmode="decimal"></div>'+
  '<div><label>Total</label><input id="giTotal" type="number" step="any" min="0" inputmode="decimal"></div></div>'+
- '<div id="giInfo" class="hint" style="margin:6px 0 10px"></div>'+
- '<div style="display:flex;gap:8px"><button type="button" class="btn-primary" style="flex:1" data-ok>✅ Agregar (Enter)</button><button type="button" class="btn-outline" data-x>Esc</button></div></div></div>';
+ '<div id="giInfo" class="hint" style="margin:6px 0 4px"></div>'+
+ '<h3 class="ficha-h" style="margin:10px 0 4px">🏷️ Precio de venta <small id="giUnLbl" style="font-weight:600;color:var(--muted)"></small></h3>'+
+ '<div class="row" style="align-items:flex-start"><div><label>Costo $</label><input id="giCB" readonly tabindex="-1" style="background:var(--bg);font-weight:800"></div>'+
+ '<div class="gi-iva"><label id="giIvaLbl">IVA</label><input id="giIvaM" readonly tabindex="-1" style="background:var(--bg)"></div>'+
+ '<div class="gi-iva"><label>Costo con IVA $</label><input id="giCI" readonly tabindex="-1" style="background:var(--bg);font-weight:800"></div>'+
+ '<div><label>📈 % Utilidad</label><input id="giUtil" type="number" step="0.1" inputmode="decimal"></div>'+
+ '<div><label>🏷️ PVP $</label><input id="giPvp" type="number" step="0.01" inputmode="decimal" style="font-weight:800"><div id="giBs" style="font-weight:800;color:#1d4ed8;font-size:13px;margin-top:2px"></div></div></div>'+
+ '<div id="giGan" style="font-size:12px;color:var(--success);font-weight:700;min-height:16px"></div>'+
+ '<h3 class="ficha-h" style="margin:10px 0 4px">📦 Factor de conversión</h3><div id="giPresT"></div>'+
+ '<div class="row" style="align-items:flex-end;margin-top:4px"><div style="flex:1.4"><label>Nueva presentación</label><input id="giNPnom" placeholder="Ej: Bulto, Caja" autocomplete="off"></div>'+
+ '<div style="flex:.8"><label>¿Cuántas trae?</label><input id="giNPfac" type="number" step="any" min="0" inputmode="decimal" placeholder="Ej: 12"></div>'+
+ '<div style="flex:.7"><label>% Utilidad</label><input id="giNPutil" type="number" step="0.1" inputmode="decimal" placeholder="Ej: 15"></div>'+
+ '<div style="flex:0 0 auto;padding-bottom:4px"><button type="button" class="btn-secondary btn-sm" data-np>Añadir</button></div></div>'+
+ '<div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn-primary" style="flex:1" data-ok>✅ Agregar a la compra (Enter)</button><button type="button" class="btn-outline" data-x>Esc</button></div></div></div>';
  document.body.appendChild(m);
- m.addEventListener('click',function(e){if(e.target.closest('[data-x]'))cerrarIng();else if(e.target.closest('[data-ok]'))okIng();else if(e.target.closest('#giIvaBtn'))ivaIng();});
+ m.addEventListener('click',function(e){if(e.target.closest('[data-x]'))cerrarIng();else if(e.target.closest('[data-ok]'))okIng();else if(e.target.closest('#giIvaBtn'))ivaIng();else if(e.target.closest('[data-np]'))nuevaPres();
+  else{var q=e.target.closest('[data-qp]');if(q){ing.pres.splice(+q.dataset.qp,1);pintarPresT();}}});
  $('giPres').addEventListener('change',function(){presIng(true);});
  $('giCant').addEventListener('input',function(){calcIng('cant');});
  $('giCosto').addEventListener('input',function(){calcIng('costo');});
  $('giTotal').addEventListener('input',function(){calcIng('total');});
+ $('giUtil').addEventListener('input',function(){var u=num(this.value);if(u>=0&&ing.cI>0&&(goaModo()||u<100)){$('giPvp').value=r(PUf(ing.cI,u),2);ing.tocado=true;}pintarPvp();});
+ $('giPvp').addEventListener('input',function(){var p=num(this.value);if(p>0&&ing.cI>0){$('giUtil').value=r(UP(ing.cI,p),1);ing.tocado=true;}pintarPvp();});
+ $('giPresT').addEventListener('input',function(e){var t=e.target,i=+t.dataset.i,q=ing.pres[i];if(!q)return;var c=ing.cI*q.factor;
+  if(t.dataset.k==='u'){var u=num(t.value);if(u>=0&&c>0&&(goaModo()||u<100)){q.precio=r(PUf(c,u),2);var o=$('giPresT').querySelector('input[data-k="p"][data-i="'+i+'"]');if(o)o.value=q.precio;}}
+  else{var p=num(t.value);if(p>0){q.precio=r(p,2);var o2=$('giPresT').querySelector('input[data-k="u"][data-i="'+i+'"]');if(o2&&c>0)o2.value=r(UP(c,p),1);}}
+  q.editado=true;var bs=$('giPresT').querySelector('[data-bs="'+i+'"]');if(bs)bs.textContent=bsDe(q.precio);});
  m.addEventListener('keydown',function(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cerrarIng();return;}
   if(e.key!=='Enter')return;e.preventDefault();e.stopPropagation();var id=e.target.id;
-  if(id==='giPres'){$('giCant').focus();$('giCant').select();}else if(id==='giCant'){$('giCosto').focus();$('giCosto').select();}else okIng();});
+  if(id==='giPres'){$('giCant').focus();$('giCant').select();}else if(id==='giCant'){$('giCosto').focus();$('giCosto').select();}
+  else if(id==='giCosto'||id==='giTotal'){$('giUtil').focus();$('giUtil').select();}
+  else if(id==='giNPnom'||id==='giNPfac'||id==='giNPutil'){if(id==='giNPutil'||(v('giNPnom')&&v('giNPfac')))nuevaPres();else{var n=id==='giNPnom'?$('giNPfac'):$('giNPutil');n.focus();}}
+  else okIng();});
  return m;}
-function pintarIva(){var p=ing&&ing.p;if(!p)return;$('giIva').innerHTML='<button type="button" id="giIvaBtn" class="btn-sm '+(p.iva?'':'btn-outline')+'" style="'+(p.iva?'background:var(--success);color:#fff':'')+'" title="Toca para cambiar">'+(p.iva?'IVA '+ivaTasa()+'%':'Exento')+'</button> <small style="color:var(--muted)">toca para cambiar</small>';}
-function ivaIng(){var p=ing.p,imp=p.iva?0:ivaTasa(),base=(+p.costo||0)/(1+(+p.impuesto||0)/100);p.iva=!p.iva;p.impuesto=imp;if(base>0)p.costo=r(base*(1+imp/100),4);try{guardarLS();}catch(e){}pintarIva();aviso(p.nombre+': '+(p.iva?'con IVA '+imp+'%':'EXENTO'));}
+function ivaImp(){var p=ing.p;return p.iva?(+p.impuesto||ivaTasa()):0;}
+function pintarIva(){var p=ing.p;$('giIva').innerHTML='<button type="button" id="giIvaBtn" class="btn-sm '+(p.iva?'':'btn-outline')+'" style="'+(p.iva?'background:var(--success);color:#fff':'')+'">'+(p.iva?'IVA '+ivaImp()+'%':'Exento')+'</button> <small style="color:var(--muted)">toca para cambiar</small>';
+ $('goaIngModal').querySelectorAll('.gi-iva').forEach(function(d){d.style.display=p.iva?'':'none';});$('giIvaLbl').textContent='IVA '+ivaImp()+'% $';}
+function ivaIng(){var p=ing.p,imp=p.iva?0:ivaTasa(),base=(+p.costo||0)/(1+(+p.impuesto||0)/100);p.iva=!p.iva;p.impuesto=imp;if(base>0)p.costo=r(base*(1+imp/100),4);ing.costoAntI=+p.costo||0;try{guardarLS();}catch(e){}pintarIva();calcIng('costo');aviso(p.nombre+': '+(p.iva?'con IVA '+imp+'%':'EXENTO'));}
 function presIng(recalcCosto){var o=ing.ops[+$('giPres').value]||ing.ops[0];ing.f=o.factor||1;
  $('giCostoLbl').textContent='Costo por '+(o.nombre||'unidad')+' ('+monC()+')';
  if(recalcCosto||!ing.costoDado){var c=0;try{c=cfCostoBaseUSD(ing.p)*ing.f;}catch(e){}$('giCosto').value=c>0?r(aMon(c),monC()==='Bs'?2:4):'';}
@@ -64,23 +95,48 @@ function presIng(recalcCosto){var o=ing.ops[+$('giPres').value]||ing.ops[0];ing.
 function calcIng(de){var c=num($('giCant').value),k=num($('giCosto').value),t=num($('giTotal').value);
  if(de==='total'){if(c>0&&t>=0)$('giCosto').value=r(t/c,4);}else{if(c>0&&k>=0)$('giTotal').value=r(c*k,2);}
  c=num($('giCant').value);k=num($('giCosto').value);var u=ing.p.unidad||'und',m=monC();
- $('giInfo').textContent=c>0?'= '+fCant(r(c*ing.f,4))+' '+u+(k>0?' a '+m+' '+f2(k/ing.f)+' c/u':'')+(ing.antesUSD>0?' · antes '+m+' '+f2(aMon(ing.antesUSD))+' c/u':''):'';}
+ $('giInfo').textContent=c>0?'= '+fCant(r(c*ing.f,4))+' '+u+(k>0?' a '+m+' '+f2(k/ing.f)+' c/u':'')+(ing.antesUSD>0?' · antes '+m+' '+f2(aMon(ing.antesUSD))+' c/u':''):'';
+ /* costos por unidad base en $ */
+ var cb=k>0?aUSD(k)/ing.f:0,imp=ivaImp();ing.cB=cb;ing.cI=cb*(1+imp/100);
+ $('giUnLbl').textContent='(por '+u+')';$('giCB').value=cb>0?'$'+f2(cb):'';$('giIvaM').value=cb>0?'$'+f2(cb*imp/100):'';$('giCI').value=cb>0?'$'+f2(ing.cI):'';
+ if(!ing.tocado){var p=ing.p,pv=+p.precio||0;if(ing.uAnt!=null&&ing.cI>0)pv=r(PUf(ing.cI,ing.uAnt),2);$('giPvp').value=pv>0?r(pv,2):'';$('giUtil').value=pv>0&&ing.cI>0?r(UP(ing.cI,pv),1):'';
+  ing.pres.forEach(function(q){if(q.editado||q.uAnt==null||!(ing.cI>0))return;q.precio=r(PUf(ing.cI*q.factor,q.uAnt),2);});}
+ pintarPvp();pintarPresT();}
+function pintarPvp(){var p=num($('giPvp').value);$('giBs').textContent=bsDe(p);$('giGan').textContent=p>0&&ing.cI>0?'Ganas $'+f2(p-ing.cI)+' por '+(ing.p.unidad||'unidad').toLowerCase():'';}
+function pintarPresT(){var t=$('giPresT');if(!t)return;if(!ing.pres.length){t.innerHTML='<div class="hint">Sin presentaciones. Agrega bulto, caja… abajo.</div>';return;}
+ t.innerHTML='<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="tl">Presentación</th><th>Trae</th><th>Costo $</th><th>% Util.</th><th>PVP $</th><th></th></tr></thead><tbody>'+
+ ing.pres.map(function(q,i){var c=ing.cI*q.factor;return '<tr><td class="tl">'+String(q.nombre||'').replace(/</g,'&lt;')+(q.nueva?' <small style="color:#16a34a">nueva</small>':'')+'</td><td>'+fCant(r(q.factor,4))+'</td><td>'+(c>0?f2(c):'—')+'</td>'+
+  '<td><input class="pres-in" type="number" step="0.1" data-k="u" data-i="'+i+'" value="'+(c>0&&q.precio>0?r(UP(c,q.precio),1):'')+'"></td>'+
+  '<td><input class="pres-in" type="number" step="0.01" data-k="p" data-i="'+i+'" value="'+(q.precio>0?r(q.precio,2):'')+'"><div data-bs="'+i+'" style="font-size:11px;font-weight:700;color:#1d4ed8">'+bsDe(q.precio)+'</div></td>'+
+  '<td>'+(q.nueva?'<button type="button" class="btn-sm" style="background:var(--danger);color:#fff;min-width:30px" data-qp="'+i+'">✕</button>':'')+'</td></tr>';}).join('')+'</tbody></table></div>';}
+function nuevaPres(){var n=v('giNPnom').trim(),f=num(v('giNPfac')),u=num(v('giNPutil'));
+ if(!n){aviso('Escribe el nombre de la presentación.');$('giNPnom').focus();return;}if(!(f>0)){aviso('¿Cuántas unidades trae?');$('giNPfac').focus();return;}
+ var c=ing.cI*f,pv=u>=0&&c>0?r(PUf(c,u),2):r((num($('giPvp').value)||0)*f,2);
+ ing.pres.push({nombre:n,factor:f,precio:pv,nueva:true,editado:true,uAnt:null});['giNPnom','giNPfac','giNPutil'].forEach(function(id){$(id).value='';});pintarPresT();$('giNPnom').focus();}
 function abrirIng(p,cant,costo){var m=modalIng(),ops=opsDe(p);if(!ops.length)ops=[{nombre:'',factor:1}];
- ing={p:p,ops:ops,f:1,costoDado:costo!=null&&!isNaN(costo),antesUSD:0};try{ing.antesUSD=cfCostoBaseUSD(p);}catch(e){}
+ ing={p:p,ops:ops,f:1,costoDado:costo!=null&&!isNaN(costo),antesUSD:0,tocado:false,cB:0,cI:0,uAnt:null,pres:[]};try{ing.antesUSD=cfCostoBaseUSD(p);}catch(e){}
+ var cA=+p.costo||0;if(cA>0&&+p.precio>0)ing.uAnt=UP(cA,+p.precio);
+ ing.pres=(p.presentaciones||[]).filter(function(q){return +q.factor>0;}).map(function(q){return {nombre:q.nombre,factor:+q.factor,precio:+q.precio||0,antes:+q.precio||0,uAnt:cA>0&&+q.precio>0?UP(cA*q.factor,+q.precio):null};});
  $('giNom').textContent=p.nombre;pintarIva();
  $('giPres').innerHTML=ops.map(function(o,i){return '<option value="'+i+'">'+etq(o,p).replace(/</g,'&lt;')+'</option>';}).join('');
- $('giPres').closest('div').style.display='';$('giPres').style.display=ops.length>1?'':'none';$('giPres').previousElementSibling.style.display=ops.length>1?'':'none';
+ $('giPresBox').style.display=ops.length>1?'':'none';
  $('giCant').value=cant>0?cant:1;$('giTotal').value='';if(ing.costoDado)$('giCosto').value=costo;
- presIng(!ing.costoDado);m.classList.add('show');
+ m.classList.add('show');presIng(!ing.costoDado);
  setTimeout(function(){var f=ops.length>1?$('giPres'):$('giCant');f.focus();try{f.select();}catch(e){}},60);}
 function cerrarIng(){var m=$('goaIngModal');if(m)m.classList.remove('show');ing=null;var b=$('cfBuscar');if(b)b.focus();}
 function okIng(){if(!ing)return;var c=num($('giCant').value),k=num($('giCosto').value);
  if(!(c>0)){aviso('Escribe la cantidad.');$('giCant').focus();return;}
  if(!(k>=0)){aviso('Escribe el costo.');$('giCosto').focus();return;}
- var p=ing.p,f=ing.f,o=ing.ops[+$('giPres').value]||ing.ops[0];cerrarIng();
+ var p=ing.p,f=ing.f,o=ing.ops[+$('giPres').value]||ing.ops[0],pvp=r(num($('giPvp').value),2),pres=ing.pres;cerrarIng();
+ /* presentaciones nuevas: se guardan ya en el producto */
+ var nuevas=pres.filter(function(q){return q.nueva;});
+ if(nuevas.length){p.presentaciones=p.presentaciones||[];nuevas.forEach(function(q){p.presentaciones.push({nombre:q.nombre,factor:q.factor,precio:q.precio,compras:true,ventas:true});});try{guardarLS();}catch(e){}}
  cp0(p,r(c*f,4),r(k/f,6),0);
- if(f!==1)aviso('Agregado: '+fCant(c)+' '+(o.nombre||'unidad')+' = '+fCant(r(c*f,4))+' '+(p.unidad||'und'));
- var it=null;try{it=compraItems.find(function(x){return x.productoId===p.id;});}catch(e){}if(it)setTimeout(function(){preguntarCosto(it);},80);}
+ var it=null;try{it=compraItems.find(function(x){return x.productoId===p.id;});}catch(e){}
+ if(it){it.pvpManual=true;it.actualizar=true;it.nuevoPvp=pvp>0&&Math.abs(pvp-(+p.precio||0))>=0.005?pvp:0;
+  it.presSug=pres.filter(function(q){return !q.nueva&&q.precio>0&&Math.abs(q.precio-q.antes)>=0.005;}).map(function(q){return {nombre:q.nombre,antes:q.antes,precio:q.precio};});
+  try{cfRenderItems();}catch(e){}}
+ aviso('Agregado: '+fCant(c)+' '+(o.nombre||(p.unidad||'und'))+(f!==1?' = '+fCant(r(c*f,4))+' '+(p.unidad||'und'):'')+(pvp>0?' · PVP $'+f2(pvp):''));}
 var cp0=window.cfPush;
 if(typeof window.cfAdd==='function'){var ca0=window.cfAdd;
  window.cfAdd=function(){var t=v('cfBuscar').trim();if(!t)return ca0.apply(this,arguments);var p=prodPorTexto(t);if(!p)return ca0.apply(this,arguments);
