@@ -104,6 +104,7 @@ F.imprimirVenta=function(v){return enCola(async function(){
  if(!e){if(await vive()){L('El estado no respondió, pero la impresora sí contesta (S1): se continúa');e={s1:0x60,s2:0x40}}else{v.fiscalPendiente=true;guardar(v);toast('⚠️ La impresora fiscal no responde. La venta quedó pendiente de imprimir.');return false}}
  if(e.s2!==0x40){v.fiscalPendiente=true;guardar(v);toast('⚠️ La impresora fiscal tiene un error (sin papel, tapa abierta…). Revísala y reintenta desde Ajustes.');return false}
  if(e.s1===0x41||e.s1===0x61||e.s1===0x69){v.fiscalPendiente=true;guardar(v);toast('⚠️ La impresora tiene una factura abierta. Anúlala desde Ajustes y reintenta.');return false}
+ var antes=null;try{var t0=await lectura('S1');var p0=t0?parseS1(t0):null;if(p0)antes=nc?p0.notaCredito:p0.factura}catch(x){}
  var lista=nc?comandosNC(v):comandosVenta(v),s2hecho=false;
  for(var i=0;i<lista.length;i++){if(!s2hecho&&lista[i][2]&&lista[i][2].pago){s2hecho=true;try{lista=await verificarS2(v,lista,i)}catch(e){L('S2: '+e.message)}}var r=await cmd(lista[i][0]);if(r!=='ACK'){v.fiscalPendiente=true;v.fiscalError='Falló: '+lista[i][1];guardar(v);toast('❌ La impresora rechazó: '+lista[i][1]+'. Revisa Ajustes → Impresora fiscal.');return false}}
  await new Promise(function(z){setTimeout(z,400)});
@@ -112,7 +113,10 @@ F.imprimirVenta=function(v){return enCola(async function(){
  if(s1&&s1.serial)F.serial=s1.serial;
  v.fiscal={numero:s1?(nc?s1.notaCredito:s1.factura):'',serial:s1?s1.serial:'',fecha:new Date().toISOString(),tipo:nc?'NC':'FAC'};if(v.fiscalS2){v.fiscal.s2=v.fiscalS2;delete v.fiscalS2}L((nc?'Nota de crédito':'Factura')+' fiscal guardada: N° '+v.fiscal.numero+' · serial '+v.fiscal.serial);
  if(v.fiscal.numero)v.numeroControlFiscal=v.fiscal.numero;
- delete v.fiscalPendiente;delete v.fiscalError;guardar(v);
+ delete v.fiscalPendiente;delete v.fiscalError;
+ var dudosa=antes!=null&&s1&&(v.fiscal.numero===antes||/^0+$/.test(String(v.fiscal.numero||'')));
+ if(dudosa){v.fiscalDudosa=true;L('⚠️ La impresora aceptó la '+doc+' pero su número no avanzó ('+(antes||'—')+' → '+(v.fiscal.numero||'—')+'): no la registró. Revisa el programa de la impresora.');guardar(v);toast('⚠️ La impresora aceptó la '+doc+' pero NO la registró (su número sigue en '+(v.fiscal.numero||'?')+'). Revisa el programa de la impresora fiscal.');return true}
+ delete v.fiscalDudosa;guardar(v);
  toast('✅ '+(nc?'Nota de crédito':'Factura')+' fiscal N° '+(v.fiscal.numero||'?')+' impresa');return true})};
 function guardar(v){try{guardarLS()}catch(e){}try{nubePushVenta(v)}catch(e){}pintar();try{pvFiscal()}catch(e){}}
 function pvFiscal(){var m=document.getElementById('pvModal');if(!m||!cfg().activa)return;var b=m.querySelector('button[onclick="pvAccion(1)"]');if(!b)return;var v=(typeof pvId!=='undefined'&&pvId)?ventas.find(function(x){return x.id===pvId}):null;if(!v)return;var html=v.fiscal&&v.fiscal.numero?'<kbd>1</kbd> 🧾 Factura fiscal N° '+v.fiscal.numero+' impresa ✅':v.fiscalPendiente?'<kbd>1</kbd> ⚠️ Factura fiscal pendiente · Reintentar':'<kbd>1</kbd> ⏳ Imprimiendo factura fiscal…';if(b.innerHTML!==html)b.innerHTML=html}
