@@ -251,7 +251,7 @@ button:disabled{opacity:.6}
       <div class="form-group"><label>Biopago (Bs)</label><input type="text" id="biopago" class="calc" inputmode="decimal" value="0"></div>
     </div>
     <div class="row stack">
-      <div class="form-group"><label>Cashea ($) — neto −4%</label><input type="text" id="cashea" class="calc" inputmode="decimal" value="0" readonly><span class="tasa-status" id="cashea-info">Se toma solo de la pestaña Cashea</span></div>
+      <div class="form-group"><label>Cashea ($) — neto −4%</label><input type="text" id="cashea" class="calc" inputmode="decimal" value="0" readonly><span class="tasa-status" id="cashea-info">Se toma solo de la barra 💳 Cashea (arriba)</span></div>
       <div class="form-group"><label>Zelle ($)</label><input type="text" id="zelle" class="calc" inputmode="decimal" value="0"></div>
     </div>
     <div class="row stack">
@@ -741,7 +741,7 @@ let casheaDia = null, casheaReq = 0;
 async function cargarCasheaDia() {
   const info = $("cashea-info"), v = fechaElegida(), n = ++casheaReq;
   casheaDia = null;
-  if (!v || !perfil) { info.textContent = "Se toma solo de la pestaña Cashea"; renderCashea(); return; }
+  if (!v || !perfil) { info.textContent = "Se toma solo de la barra 💳 Cashea (arriba)"; renderCashea(); return; }
   info.textContent = "Buscando el Cashea guardado el " + fechaCierre() + "...";
   try {
     const s = await getDocs(query(collection(db, "cashea"), where("uid", "==", perfil.uid)));
