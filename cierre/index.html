@@ -241,10 +241,10 @@ button:disabled{opacity:.6}
       <div class="form-group"><label>💰 Fondo de apertura (Bs)</label><input type="text" id="fondo-bs" inputmode="decimal" value="0" readonly></div>
       <div class="form-group"><label>💰 Fondo de apertura ($)</label><input type="text" id="fondo-usd" inputmode="decimal" value="0" readonly></div>
     </div>
-    <p class="tasa-status" style="margin:-4px 0 10px">Sale solo de la apertura de caja. Cuenta <b>todo</b> el efectivo de la gaveta (con el fondo incluido): la app resta el fondo sola.</p>
+    <p class="tasa-status" style="margin:-4px 0 10px">Sale solo de la apertura de caja. En efectivo escribe <b>solo lo vendido</b>, sin el fondo.</p>
     <div class="row stack">
       <div class="form-group"><label>Punto de Venta (Bs)</label><input type="text" id="punto" class="calc" inputmode="decimal" value="0"></div>
-      <div class="form-group"><label>Efectivo contado (Bs)</label><input type="text" id="bs" class="calc" inputmode="decimal" value="0"><span class="tasa-status" id="ef-bs-info"></span></div>
+      <div class="form-group"><label>Efectivo vendido (Bs)</label><input type="text" id="bs" class="calc" inputmode="decimal" value="0"><span class="tasa-status" id="ef-bs-info"></span></div>
     </div>
     <div class="row stack">
       <div class="form-group"><label>Transferencia (Bs)</label><input type="text" id="transferencia" class="calc" inputmode="decimal" value="0" readonly style="background:#eef6fb"><span class="tasa-status">Se suma sola de la lista 🏦 Transferencias (arriba)</span></div>
@@ -255,7 +255,7 @@ button:disabled{opacity:.6}
       <div class="form-group"><label>Zelle ($)</label><input type="text" id="zelle" class="calc" inputmode="decimal" value="0"></div>
     </div>
     <div class="row stack">
-      <div class="form-group"><label>Efectivo contado ($)</label><input type="text" id="efusd" class="calc" inputmode="decimal" value="0"><span class="tasa-status" id="ef-usd-info"></span></div>
+      <div class="form-group"><label>Efectivo vendido ($)</label><input type="text" id="efusd" class="calc" inputmode="decimal" value="0"><span class="tasa-status" id="ef-usd-info"></span></div>
       <div class="form-group"></div>
     </div>
     <div class="totales">
@@ -536,10 +536,10 @@ function calcular() {
   const fondoBs = numVal("fondo-bs"), fondoUsd = numVal("fondo-usd"), bsContado = numVal("bs"), efUsdContado = numVal("efusd");
   /* Si todavía no se ha contado (0), no se resta nada para que no salgan totales en negativo */
   const avances = perfil ? totalAv() : 0;
-  const bs = bsContado || avances ? +(bsContado - (bsContado ? fondoBs : 0) + avances).toFixed(2) : 0, efUsd = efUsdContado ? +(efUsdContado - fondoUsd).toFixed(2) : 0;
-  const infoEf = (el, contado, fondo, neto, pre, suf) => { el.innerHTML = !fondo ? "" : !contado ? "Cuenta todo el efectivo de la gaveta, con el fondo incluido." : neto < 0 ? "⚠️ Contaste menos que el fondo (" + pre + f2(fondo) + suf + ")" : "Venta en efectivo: <b>" + pre + f2(contado) + suf + " − fondo " + pre + f2(fondo) + suf + " = " + pre + f2(neto) + suf + "</b>"; el.style.color = contado && neto < 0 ? "#c0392b" : ""; };
-  infoEf($("ef-bs-info"), bsContado, fondoBs, bs - avances, "", " Bs");
-  if (avances) $("ef-bs-info").innerHTML += (fondoBs ? "<br>" : "") + "+ avances " + f2(avances) + " Bs = <b>" + f2(bs) + " Bs</b> de venta en efectivo"; infoEf($("ef-usd-info"), efUsdContado, fondoUsd, efUsd, "$", "");
+  /* Efectivo: la cajera escribe solo lo vendido (sin el fondo). En Bs se le suman los avances, porque ese efectivo salió de la gaveta */
+  const bs = +(bsContado + avances).toFixed(2), efUsd = +efUsdContado.toFixed(2);
+  $("ef-bs-info").innerHTML = avances ? "Recibido en Bs: <b>" + f2(bsContado) + " + avances " + f2(avances) + " = " + f2(bs) + " Bs</b>" : "Solo lo vendido en efectivo, sin el fondo.";
+  $("ef-bs-info").style.color = ""; $("ef-usd-info").innerHTML = "Solo lo vendido en $, sin el fondo."; $("ef-usd-info").style.color = "";
   const sBs = punto + bs + transf + biopago, sUsd = cashea + zelle + efUsd;
   const totalBs = sBs + sUsd * tasa, totalUsd = tasa > 0 ? sBs / tasa + sUsd : sUsd;
   $("lbl-total-bs").innerText = f2(totalBs); $("lbl-total-usd").innerText = f2(totalUsd);
@@ -662,7 +662,7 @@ $("btn-imprimir").onclick = () => {
   $("p-titulo").innerText = "CIERRE DE CAJA DIARIO";
   $("p-fecha").innerText = fechaElegida() ? fechaCierre() + " (cierre atrasado)" : new Date().toLocaleString("es-VE");
   $("p-cuerpo").innerHTML = filaT("Caja:", esc($("caja").value)) + filaT("Cajero:", esc($("cajero").value)) + filaT("Tasa:", f2(d.tasa) + " Bs/$") + '<div class="t-line"></div>' +
-    ((d.fondoBs || d.fondoUsd) ? filaT("Fondo apertura:", f2(d.fondoBs) + " Bs | $" + f2(d.fondoUsd)) + filaT("Efectivo contado:", f2(d.bsContado) + " Bs | $" + f2(d.efUsdContado)) + '<div class="t-line"></div>' : "") +
+    ((d.fondoBs || d.fondoUsd) ? filaT("Fondo apertura:", f2(d.fondoBs) + " Bs | $" + f2(d.fondoUsd)) + filaT("Efectivo vendido:", f2(d.bsContado) + " Bs | $" + f2(d.efUsdContado)) + '<div class="t-line"></div>' : "") +
     filaT("Punto:", f2(d.punto) + " Bs") + filaT("Efectivo Bs:", f2(d.bs) + " Bs") + filaT("Transf.:", f2(d.transf) + " Bs") + porBanco(getTr()).map(([b, m]) => filaT("&nbsp;&nbsp;· " + b + ":", f2(m) + " Bs")).join("") + filaT("Biopago:", f2(d.biopago) + " Bs") +
     filaT("Cashea:", "$" + f2(d.cashea)) + filaT("Zelle:", "$" + f2(d.zelle)) + filaT("Efectivo $:", "$" + f2(d.efUsd)) + (d.avances ? filaT("Avances (en efectivo):", f2(d.avances) + " Bs") : "") + falt + '<div class="t-line"></div>' +
     filaT("TOTAL Bs:", f2(d.totalBs) + " Bs", true) + filaT("TOTAL $:", "$" + f2(d.totalUsd), true);
