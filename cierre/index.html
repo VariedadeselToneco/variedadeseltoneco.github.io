@@ -143,6 +143,7 @@ button:disabled{opacity:.6}
 .plg[open] .plg-fl{transform:rotate(180deg)}
 .plg-body{padding:12px 12px 2px}
 .arq-lst{font-size:12px;background:#fbfcfc;border:1px solid #e5e8e8;border-radius:6px;padding:6px 8px;margin:6px 0;line-height:1.5}
+.plg.plg-ci{border-color:#a9dfbf}.plg.plg-ci summary{background:#eafaf1}.plg.plg-ci .plg-t small.hay{color:#1e8449}
 </style>
 </head>
 <body>
@@ -187,27 +188,6 @@ button:disabled{opacity:.6}
   </div>
 
   <div id="vista-general">
-    <div class="row stack">
-      <div class="form-group"><label>💰 Fondo de apertura (Bs)</label><input type="text" id="fondo-bs" inputmode="decimal" value="0" readonly></div>
-      <div class="form-group"><label>💰 Fondo de apertura ($)</label><input type="text" id="fondo-usd" inputmode="decimal" value="0" readonly></div>
-    </div>
-    <p class="tasa-status" style="margin:-4px 0 10px">Sale solo de la apertura de caja. Cuenta <b>todo</b> el efectivo de la gaveta (con el fondo incluido): la app resta el fondo sola.</p>
-    <div class="row stack">
-      <div class="form-group"><label>Punto de Venta (Bs)</label><input type="text" id="punto" class="calc" inputmode="decimal" value="0"></div>
-      <div class="form-group"><label>Efectivo contado (Bs)</label><input type="text" id="bs" class="calc" inputmode="decimal" value="0"><span class="tasa-status" id="ef-bs-info"></span></div>
-    </div>
-    <div class="row stack">
-      <div class="form-group"><label>Transferencia (Bs)</label><input type="text" id="transferencia" class="calc" inputmode="decimal" value="0" readonly style="background:#eef6fb"><span class="tasa-status">Se suma sola de la lista 🏦 Transferencias (abajo)</span></div>
-      <div class="form-group"><label>Biopago (Bs)</label><input type="text" id="biopago" class="calc" inputmode="decimal" value="0"></div>
-    </div>
-    <div class="row stack">
-      <div class="form-group"><label>Cashea ($) — neto −4%</label><input type="text" id="cashea" class="calc" inputmode="decimal" value="0" readonly><span class="tasa-status" id="cashea-info">Se toma solo de la pestaña Cashea</span></div>
-      <div class="form-group"><label>Zelle ($)</label><input type="text" id="zelle" class="calc" inputmode="decimal" value="0"></div>
-    </div>
-    <div class="row stack">
-      <div class="form-group"><label>Efectivo contado ($)</label><input type="text" id="efusd" class="calc" inputmode="decimal" value="0"><span class="tasa-status" id="ef-usd-info"></span></div>
-      <div class="form-group"></div>
-    </div>
     <details class="plg plg-av" id="plg-av"><summary><span class="plg-ico">💸</span><span class="plg-t">AVANCES DE EFECTIVO<small id="av-sum">Sin avances</small></span><span class="plg-fl">▾</span></summary><div class="plg-body">
     <div class="add-row">
       <input type="text" id="avance-monto" inputmode="decimal" placeholder="Monto en Bs" style="flex:1">
@@ -226,6 +206,28 @@ button:disabled{opacity:.6}
     <div class="lista" id="tr-lista"></div>
     <p class="tasa-status" style="margin:-6px 0 12px" id="tr-info">Anota cada transferencia con su teléfono y el banco. El total pasa solo a la casilla Transferencia.</p>
     </div></details>
+    <details class="plg plg-ci" id="plg-ci"><summary><span class="plg-ico">🧾</span><span class="plg-t">CIERRE DE CAJA<small id="ci-sum">Punto, efectivo, biopago, zelle… se llena al cerrar</small></span><span class="plg-fl">▾</span></summary><div class="plg-body">
+    <div class="row stack">
+      <div class="form-group"><label>💰 Fondo de apertura (Bs)</label><input type="text" id="fondo-bs" inputmode="decimal" value="0" readonly></div>
+      <div class="form-group"><label>💰 Fondo de apertura ($)</label><input type="text" id="fondo-usd" inputmode="decimal" value="0" readonly></div>
+    </div>
+    <p class="tasa-status" style="margin:-4px 0 10px">Sale solo de la apertura de caja. Cuenta <b>todo</b> el efectivo de la gaveta (con el fondo incluido): la app resta el fondo sola.</p>
+    <div class="row stack">
+      <div class="form-group"><label>Punto de Venta (Bs)</label><input type="text" id="punto" class="calc" inputmode="decimal" value="0"></div>
+      <div class="form-group"><label>Efectivo contado (Bs)</label><input type="text" id="bs" class="calc" inputmode="decimal" value="0"><span class="tasa-status" id="ef-bs-info"></span></div>
+    </div>
+    <div class="row stack">
+      <div class="form-group"><label>Transferencia (Bs)</label><input type="text" id="transferencia" class="calc" inputmode="decimal" value="0" readonly style="background:#eef6fb"><span class="tasa-status">Se suma sola de la lista 🏦 Transferencias (arriba)</span></div>
+      <div class="form-group"><label>Biopago (Bs)</label><input type="text" id="biopago" class="calc" inputmode="decimal" value="0"></div>
+    </div>
+    <div class="row stack">
+      <div class="form-group"><label>Cashea ($) — neto −4%</label><input type="text" id="cashea" class="calc" inputmode="decimal" value="0" readonly><span class="tasa-status" id="cashea-info">Se toma solo de la pestaña Cashea</span></div>
+      <div class="form-group"><label>Zelle ($)</label><input type="text" id="zelle" class="calc" inputmode="decimal" value="0"></div>
+    </div>
+    <div class="row stack">
+      <div class="form-group"><label>Efectivo contado ($)</label><input type="text" id="efusd" class="calc" inputmode="decimal" value="0"><span class="tasa-status" id="ef-usd-info"></span></div>
+      <div class="form-group"></div>
+    </div>
     <div class="totales">
       <p>Total en Bs: <span id="lbl-total-bs">0.00</span> Bs</p>
       <p>Total en $: $<span id="lbl-total-usd">0.00</span></p>
@@ -247,6 +249,7 @@ button:disabled{opacity:.6}
       <button type="button" class="action-btn btn-print" id="btn-imprimir">🖨️ Imprimir Ticket</button>
       <button type="button" class="action-btn btn-primary" id="btn-guardar">☁️ Guardar Cierre</button>
     </div>
+    </div></details>
   </div>
 
   <div id="vista-cashea" class="hidden">
@@ -519,6 +522,7 @@ function calcular() {
   const sBs = punto + bs + transf + biopago, sUsd = cashea + zelle + efUsd;
   const totalBs = sBs + sUsd * tasa, totalUsd = tasa > 0 ? sBs / tasa + sUsd : sUsd;
   $("lbl-total-bs").innerText = f2(totalBs); $("lbl-total-usd").innerText = f2(totalUsd);
+  { const cs = $("ci-sum"); if (cs) { const hay = punto || bsContado || biopago || zelle || efUsdContado; cs.innerText = hay ? "Total: " + f2(totalBs) + " Bs | $" + f2(totalUsd) : "Punto, efectivo, biopago, zelle… se llena al cerrar"; cs.classList.toggle("hay", !!hay); } }
   return { tasa, punto, bs, transf, biopago, cashea, zelle, efUsd, fondoBs, fondoUsd, bsContado, efUsdContado, avances, totalBs, totalUsd };
 }
 document.querySelectorAll(".calc").forEach(el => { el.addEventListener("input", calcular); el.addEventListener("focus", () => el.select()); });
