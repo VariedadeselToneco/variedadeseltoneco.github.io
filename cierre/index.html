@@ -144,6 +144,12 @@ button:disabled{opacity:.6}
 .plg-body{padding:12px 12px 2px}
 .arq-lst{font-size:12px;background:#fbfcfc;border:1px solid #e5e8e8;border-radius:6px;padding:6px 8px;margin:6px 0;line-height:1.5}
 .plg.plg-ci{border-color:#a9dfbf}.plg.plg-ci summary{background:#eafaf1}.plg.plg-ci .plg-t small.hay{color:#1e8449}
+.plg.plg-dia{border-color:#d5d8dc}.plg.plg-dia summary{background:#f4f6f7}
+.plg.plg-ape{border-color:#a3e4d7}.plg.plg-ape summary{background:#e8f8f5}.plg.plg-ape .plg-t small.hay{color:#117a65}
+.plg.plg-ca{border-color:#d7bde2}.plg.plg-ca summary{background:#f5eef8}.plg.plg-ca .plg-t small.hay{color:#6c3483}
+.plg.plg-fa{border-color:#f5b7b1;margin-top:10px}.plg.plg-fa summary{background:#fdedec;padding:9px 12px}.plg.plg-fa .plg-ico{font-size:22px}.plg.plg-fa .plg-t{font-size:15px}.plg.plg-fa .plg-t small.hay{color:var(--danger)}
+.plg-ape .apertura{margin:0 0 10px}
+.plg.hidden{display:none}
 </style>
 </head>
 <body>
@@ -163,13 +169,16 @@ button:disabled{opacity:.6}
     <div><button type="button" class="action-btn btn-primary mini hidden" id="btn-admin">⚙️ Administrar</button><button type="button" class="action-btn btn-gray mini" id="btn-salir">Salir</button></div>
   </div>
 
+  <details class="plg plg-dia" id="plg-dia"><summary><span class="plg-ico">📋</span><span class="plg-t">DATOS DEL DÍA<small id="dia-sum">Caja, cajero, fecha y tasa</small></span><span class="plg-fl">▾</span></summary><div class="plg-body">
   <div class="row stack">
     <div class="form-group"><label>Caja / PC</label><select id="caja"></select></div>
     <div class="form-group"><label>Cajero</label><input type="text" id="cajero" readonly></div>
   </div>
   <div class="form-group hidden" id="grp-fecha-cierre"><label>📅 Fecha del cierre</label><div class="add-row" style="margin:0"><input type="date" id="fecha-cierre" style="flex:1"><button type="button" class="btn-add" id="btn-fecha-hoy">Hoy</button></div><span id="fecha-cierre-info" class="tasa-status">Sale sola con la fecha de hoy. Si se te olvidó un cierre, busca esa fecha y llénalo.</span></div>
   <div class="form-group"><label>Tasa del Día (Bs/$)</label><input type="text" id="tasa" inputmode="decimal" placeholder="Ej. 45.50"><span id="tasa-info" class="tasa-status"></span></div>
+  </div></details>
 
+  <details class="plg plg-ape hidden" id="plg-ape"><summary><span class="plg-ico">🔓</span><span class="plg-t">APERTURA DE CAJA<small id="ape-sum">Abre la caja con el fondo</small></span><span class="plg-fl">▾</span></summary><div class="plg-body">
   <div id="apertura" class="apertura pend hidden">
     <div id="ape-form">
       <h3>🔓 Apertura de caja</h3>
@@ -182,7 +191,8 @@ button:disabled{opacity:.6}
     </div>
     <div id="ape-ok" class="ok hidden"></div>
   </div>
-  <div class="tabs">
+  </div></details>
+  <div class="tabs" style="display:none">
     <button type="button" class="tab-btn active" id="tab-general">Cierre General</button>
     <button type="button" class="tab-btn" id="tab-cashea">Cashea (-4%)</button>
   </div>
@@ -205,6 +215,26 @@ button:disabled{opacity:.6}
     </div>
     <div class="lista" id="tr-lista"></div>
     <p class="tasa-status" style="margin:-6px 0 12px" id="tr-info">Anota cada transferencia con su teléfono y el banco. El total pasa solo a la casilla Transferencia.</p>
+    </div></details>
+    <details class="plg plg-ca" id="plg-ca"><summary><span class="plg-ico">💳</span><span class="plg-t">CASHEA<small id="ca-sum">Sin ventas</small></span><span class="plg-fl">▾</span></summary><div class="plg-body">
+  <div id="vista-cashea">
+    <label>Agregar venta Cashea ($)</label>
+    <div class="add-row" style="flex-wrap:wrap">
+      <input type="text" id="cashea-monto" inputmode="decimal" placeholder="Monto en $" style="flex:1 1 110px">
+      <input type="text" id="cashea-tlf" inputmode="tel" placeholder="Teléfono (obligatorio)" style="flex:1 1 130px">
+      <button type="button" class="btn-add" id="btn-add-cashea">+ Agregar</button>
+    </div>
+    <div class="lista" id="cashea-lista"></div>
+    <div class="totales">
+      <p class="sub">Bruto: $<span id="c-bruto">0.00</span> | Comisión (-4%): -$<span id="c-comision">0.00</span></p>
+      <p>Neto ($): $<span id="c-neto-usd">0.00</span></p>
+      <p>Neto (Bs): <span id="c-neto-bs">0.00</span> Bs</p>
+    </div>
+    <div class="btn-group">
+      <button type="button" class="action-btn btn-print" id="btn-imprimir-cashea">🖨️ Imprimir Cashea</button>
+      <button type="button" class="action-btn btn-primary" id="btn-guardar-cashea">☁️ Guardar Cashea</button>
+    </div>
+  </div>
     </div></details>
     <details class="plg plg-ci" id="plg-ci"><summary><span class="plg-ico">🧾</span><span class="plg-t">CIERRE DE CAJA<small id="ci-sum">Punto, efectivo, biopago, zelle… se llena al cerrar</small></span><span class="plg-fl">▾</span></summary><div class="plg-body">
     <div class="row stack">
@@ -233,7 +263,7 @@ button:disabled{opacity:.6}
       <p>Total en $: $<span id="lbl-total-usd">0.00</span></p>
       <p class="sub">Faltante: <span id="lbl-falt-bs">0.00</span> Bs | $<span id="lbl-falt-usd">0.00</span><span id="lbl-sobra"></span></p>
     </div>
-    <div class="form-group" style="margin-top:2px"><label>Faltante por área — Sistema vs Caja</label></div>
+    <details class="plg plg-fa" id="plg-fa"><summary><span class="plg-ico">🔎</span><span class="plg-t">FALTANTE POR ÁREA<small id="fa-sum">Sistema vs Caja</small></span><span class="plg-fl">▾</span></summary><div class="plg-body">
     <div class="falt-tabla">
       <div class="falt-head"><span>Área</span><span>Sistema</span><span>En caja</span><span>Falta</span></div>
       <div class="falt-row" data-canal="Punto" data-moneda="Bs"><span class="falt-nom">Punto</span><input type="text" class="falt-sist" inputmode="decimal" placeholder="—"><span class="falt-caja">0.00</span><b class="falt-dif">—</b></div>
@@ -245,6 +275,7 @@ button:disabled{opacity:.6}
       <div class="falt-row" data-canal="Efectivo $" data-moneda="US$"><span class="falt-nom">Efectivo $</span><input type="text" class="falt-sist" inputmode="decimal" placeholder="—"><span class="falt-caja">0.00</span><b class="falt-dif">—</b></div>
     </div>
     <p class="tasa-status" style="margin-bottom:10px">Escribe el monto que dice el sistema en cada área; el faltante se resta solo. Áreas en blanco no se cuentan.</p>
+    </div></details>
     <div class="btn-group">
       <button type="button" class="action-btn btn-print" id="btn-imprimir">🖨️ Imprimir Ticket</button>
       <button type="button" class="action-btn btn-primary" id="btn-guardar">☁️ Guardar Cierre</button>
@@ -252,24 +283,7 @@ button:disabled{opacity:.6}
     </div></details>
   </div>
 
-  <div id="vista-cashea" class="hidden">
-    <label>Agregar venta Cashea ($)</label>
-    <div class="add-row" style="flex-wrap:wrap">
-      <input type="text" id="cashea-monto" inputmode="decimal" placeholder="Monto en $" style="flex:1 1 110px">
-      <input type="text" id="cashea-tlf" inputmode="tel" placeholder="Teléfono (obligatorio)" style="flex:1 1 130px">
-      <button type="button" class="btn-add" id="btn-add-cashea">+ Agregar</button>
-    </div>
-    <div class="lista" id="cashea-lista"></div>
-    <div class="totales">
-      <p class="sub">Bruto: $<span id="c-bruto">0.00</span> | Comisión (-4%): -$<span id="c-comision">0.00</span></p>
-      <p>Neto ($): $<span id="c-neto-usd">0.00</span></p>
-      <p>Neto (Bs): <span id="c-neto-bs">0.00</span> Bs</p>
-    </div>
-    <div class="btn-group">
-      <button type="button" class="action-btn btn-print" id="btn-imprimir-cashea">🖨️ Imprimir Cashea</button>
-      <button type="button" class="action-btn btn-primary" id="btn-guardar-cashea">☁️ Guardar Cierre</button>
-    </div>
-  </div>
+
 </div>
 
 <div id="admin-panel" class="container wide hidden">
@@ -508,8 +522,15 @@ $("tasa").addEventListener("input", () => { localStorage.setItem("tasa_et", $("t
 $("tab-general").onclick = () => { $("tab-general").classList.add("active"); $("tab-cashea").classList.remove("active"); show("vista-general", true); show("vista-cashea", false); renderCashea(); calcFalt(); };
 $("tab-cashea").onclick = () => { $("tab-cashea").classList.add("active"); $("tab-general").classList.remove("active"); show("vista-cashea", true); show("vista-general", false); renderCashea(); };
 
+
+function pintarDia() {
+  const s = $("dia-sum"); if (!s) return; const t = numVal("tasa"), fc = $("fecha-cierre").value || hoyISO();
+  s.innerText = [$("caja").value || "Sin caja", $("cajero").value, fc.split("-").reverse().join("/"), t ? "Tasa " + f2(t) : "⚠️ Falta la tasa"].filter(Boolean).join(" · ");
+  if (!t) $("plg-dia").open = true;
+}
 /* ---------- CIERRE GENERAL ---------- */
 function calcular() {
+  pintarDia();
   const tasa = numVal("tasa"), punto = numVal("punto"), transf = numVal("transferencia"), biopago = numVal("biopago"), cashea = numVal("cashea"), zelle = numVal("zelle");
   /* Efectivo: se cuenta todo lo de la gaveta y se le resta el fondo de caja */
   const fondoBs = numVal("fondo-bs"), fondoUsd = numVal("fondo-usd"), bsContado = numVal("bs"), efUsdContado = numVal("efusd");
@@ -589,7 +610,8 @@ const diaSel = () => $("fecha-cierre").value || hoyISO();
 const keyA = () => "apertura_" + ($("caja").value || "").replace(/\s/g, "") + "_" + diaSel();
 function pintarApertura() {
   const box = $("apertura");
-  show("apertura", !!perfil);
+  show("apertura", !!perfil); show("plg-ape", !!perfil);
+  { const s = $("ape-sum"); s.innerText = apertura ? "Abierta" + (apertura.hora ? " " + apertura.hora : "") + " · " + f2(apertura.fondoBs) + " Bs | $" + f2(apertura.fondoUsd) : "⚠️ Falta abrir la caja"; s.classList.toggle("hay", !!apertura); $("plg-ape").open = !apertura; }
   box.classList.toggle("pend", !apertura);
   show("ape-form", !apertura); show("ape-ok", !!apertura);
   if (apertura) {
@@ -705,6 +727,7 @@ function calcFalt() {
   faltBs = +faltBs.toFixed(2); faltUsd = +faltUsd.toFixed(2);
   sobraBs = +sobraBs.toFixed(2); sobraUsd = +sobraUsd.toFixed(2);
   $("lbl-falt-bs").innerText = f2(faltBs); $("lbl-falt-usd").innerText = f2(faltUsd);
+  { const s = $("fa-sum"); if (s) { const hay = faltBs || faltUsd; s.innerText = hay ? "Falta " + f2(faltBs) + " Bs | $" + f2(faltUsd) : "Sistema vs Caja"; s.classList.toggle("hay", !!hay); } }
   $("lbl-sobra").innerText = (sobraBs || sobraUsd) ? " · Sobra: " + f2(sobraBs) + " Bs | $" + f2(sobraUsd) : "";
   return { items, faltBs, faltUsd, sobraBs, sobraUsd };
 }
@@ -740,6 +763,7 @@ function renderCashea() {
     : '<div class="vacio">No hay ventas agregadas en esta caja hoy</div>';
   const comision = bruto * 0.04, netoUsd = bruto - comision, netoBs = netoUsd * tasa;
   $("c-bruto").innerText = f2(bruto); $("c-comision").innerText = f2(comision); $("c-neto-usd").innerText = f2(netoUsd); $("c-neto-bs").innerText = f2(netoBs);
+  { const s = $("ca-sum"); s.innerText = lista.length ? pl(lista.length, "venta", "ventas") + " · $" + f2(bruto) + " (neto $" + f2(netoUsd) + ")" : "Sin ventas"; s.classList.toggle("hay", !!lista.length); }
   $("cashea").value = f2(fechaElegida() && casheaDia !== null ? casheaDia : netoUsd);
   calcular(); calcFalt();
   return { lista, bruto, comision, netoUsd, tasa, netoBs };
