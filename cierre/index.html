@@ -115,6 +115,17 @@ button:disabled{opacity:.6}
  #ticket-print.compacto .t-logo{width:42px;height:42px}
  #ticket-print.compacto>div[style*="margin-top:18px"]{margin-top:14px!important}
 }
+.fd-tabla{border:1px solid #e5e8e8;border-radius:8px;overflow:hidden;background:#fff;margin:8px 0}
+.fd-row{display:grid;grid-template-columns:26px 1fr 1fr .9fr 1.1fr;gap:6px;align-items:center;padding:7px 8px;border-top:1px solid #f0f2f2;font-size:13px}
+.fd-row.fd-head{background:var(--bg);border-top:0;font-weight:bold;color:var(--primary);font-size:10px;text-transform:uppercase}
+.fd-row .n{text-align:right;white-space:nowrap}.fd-row .neg{color:var(--danger);font-weight:600}
+.fd-row.fd-tot{background:#fdedec;font-weight:bold;border-top:2px solid #f5b7b1}
+.fd-row input[type=checkbox]{width:20px;height:20px;min-height:0;margin:0}
+.fd-src{font-size:10px;color:#7f8c8d;display:block}
+.fd-ok{font-size:11px;color:var(--success);font-weight:bold;line-height:1.25}
+.fd-ok button{border:0;background:none;color:#7f8c8d;font-size:11px;text-decoration:underline;padding:0;cursor:pointer;min-height:0}
+.fd-pend{font-size:11px;color:#b7791f;font-weight:bold}
+.fd-desc{background:#eafaf1;border:1px solid #abebc6;border-radius:8px;padding:10px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -245,15 +256,23 @@ button:disabled{opacity:.6}
     <div class="tabs" style="margin-top:0">
       <button type="button" class="tab-btn active" id="ht-caja">📊 Caja</button>
       <button type="button" class="tab-btn" id="ht-cashea">💳 Cashea</button>
+      <button type="button" class="tab-btn" id="ht-falt">💸 Faltantes</button>
     </div>
-    <label>Fecha del cierre</label>
+    <div id="h-fecha-box"><label>Fecha del cierre</label>
     <div class="add-row">
       <input type="date" id="hist-fecha" style="flex:1">
       <button type="button" class="btn-add" id="btn-hist-play">▶ Ver</button>
-    </div>
+    </div></div>
     <label>Cajero</label>
     <select id="hist-cajero" style="max-width:100%;margin-bottom:8px"><option value="">Todos los cajeros</option></select>
-    <div class="resumen">
+    <div id="falt-box" style="display:none">
+      <div class="add-row" style="gap:6px">
+        <div style="flex:1"><label>Desde</label><input type="date" id="fd-desde"></div>
+        <div style="flex:1"><label>Hasta</label><input type="date" id="fd-hasta"></div>
+      </div>
+      <div id="fd-out"></div>
+    </div>
+    <div class="resumen" id="h-resumen">
       <div>Cierres Bs<strong id="s-bs">0.00 Bs</strong></div>
       <div>Cierres $<strong id="s-usd">$0.00</strong></div>
       <div>Neto Cashea $<strong id="s-cas">$0.00</strong></div>
@@ -717,7 +736,7 @@ async function cargarHist() {
     /* Arqueos y observaciones se guardan como registros aparte (tipo "arqueo" / "observacion") ligados al cierre */
     const ms = r => (r.creado && r.creado.toMillis ? r.creado.toMillis() : 0);
     const eds = todos.filter(r => r.tipo === "edicion");
-    const arqs = todos.filter(r => r.tipo === "arqueo"), obsDocs = todos.filter(r => r.tipo === "observacion").sort((x, y) => ms(x) - ms(y));
+    const dsc = todos.filter(r => r.tipo === "descuento"), arqs = todos.filter(r => r.tipo === "arqueo"), obsDocs = todos.filter(r => r.tipo === "observacion").sort((x, y) => ms(x) - ms(y));
     hist.cierres = todos.filter(r => !r.tipo); hist.aperturas = todos.filter(r => r.tipo === "apertura");
     hist.cierres.forEach(c => {
       const ed = eds.filter(x => x.cierreId === c.id).sort((x, y) => ms(y) - ms(x))[0];
@@ -726,6 +745,8 @@ async function cargarHist() {
       if (a) c.arqueo = { sistema: a.sistema, dif: a.dif, por: a.por, cuando: a.cuando };
       const o = obsDocs.filter(x => x.cierreId === c.id);
       if (o.length) c.observaciones = o;
+      const dd = dsc.filter(x => x.cierreId === c.id).sort((x, y) => ms(y) - ms(x))[0];
+      c.descuento = dd && !dd.anulado ? { fechaDesc: dd.fechaDesc, por: dd.por, cuando: dd.cuando } : null;
     }); hist.cashea = b.docs.map(d => ({ id: d.id, ...d.data() }));
     if (!$("hist-fecha").value) $("hist-fecha").value = hoyISO();
     pintarCajerosHist();
@@ -846,6 +867,12 @@ function pintarCajerosHist() {
   sel.innerHTML = '<option value="">Todos los cajeros</option>' + nombres.map(n => `<option${n === act ? " selected" : ""}>${esc(n)}</option>`).join("");
 }
 function dibujar() {
+  const esFalt = histTipo === "falt";
+  $("ht-falt").classList.toggle("active", esFalt);
+  $("falt-box").style.display = esFalt ? "" : "none";
+  ["h-fecha-box", "h-resumen", "tarjetas"].forEach(id => { $(id).style.display = esFalt ? "none" : ""; });
+  $("hist-cajero").options[0].text = esFalt ? "— Escoge el cajero —" : "Todos los cajeros";
+  if (esFalt) { $("ht-caja").classList.remove("active"); $("ht-cashea").classList.remove("active"); return dibujarFalt(); }
   const esCaja = histTipo === "caja";
   $("ht-caja").classList.toggle("active", esCaja);
   $("ht-cashea").classList.toggle("active", !esCaja);
@@ -890,6 +917,80 @@ function dibujar() {
   if (arqAbierto) calcArq(arqAbierto);
   if (editAbierto) calcEd(editAbierto);
 }
+/* ---------- FALTANTES POR CAJERO (rango de fechas, día por día) ---------- */
+/* Faltante de un cierre: la diferencia del arqueo si lo tiene (negativa = falta); si no, el faltante que salió al cerrar */
+function faltDe(r) {
+  if (r.arqueo && r.arqueo.dif) return { bs: Math.max(0, -(+r.arqueo.dif.bs || 0)), usd: Math.max(0, -(+r.arqueo.dif.usd || 0)), src: "Arqueo" };
+  return { bs: +r.faltBs || 0, usd: +r.faltUsd || 0, src: "Cierre" };
+}
+const fISO = s => s ? s.split("-").reverse().join("/") : "";
+function diasFalt() {
+  const cajero = $("hist-cajero").value, de = $("fd-desde").value, a = $("fd-hasta").value;
+  const m = {};
+  hist.cierres.filter(r => String(r.cajero || "").trim() === cajero).forEach(r => {
+    const d = diaISO(r); if (!d || (de && d < de) || (a && d > a)) return;
+    const f = faltDe(r), x = m[d] || (m[d] = { dia: d, bs: 0, usd: 0, eq: 0, src: new Set(), conFalt: [], n: 0 });
+    x.n++;
+    if (f.bs > 0 || f.usd > 0) { x.bs += f.bs; x.usd += f.usd; x.eq += f.usd + (r.tasa > 0 ? f.bs / r.tasa : 0); x.src.add(f.src); x.conFalt.push(r); }
+  });
+  return Object.values(m).sort((p, q) => p.dia.localeCompare(q.dia));
+}
+const pl = (n, s, p) => n + " " + (n === 1 ? s : p);
+function dibujarFalt() {
+  const out = $("fd-out"), cajero = $("hist-cajero").value;
+  if (!$("fd-desde").value) { const d = new Date(); $("fd-desde").value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-01"; }
+  if (!$("fd-hasta").value) $("fd-hasta").value = hoyISO();
+  if (!cajero) { out.innerHTML = '<div class="vacio">Escoge el cajero arriba para ver su faltante día por día.</div>'; return; }
+  const dias = diasFalt(), conF = dias.filter(x => x.conFalt.length), sinF = dias.length - conF.length;
+  if (!conF.length) { out.innerHTML = `<div class="vacio">✅ ${esc(cajero)} no tiene faltante del ${fISO($("fd-desde").value)} al ${fISO($("fd-hasta").value)}${dias.length ? " (" + pl(dias.length, "día", "días") + " con cierre)" : ""}.</div>`; return; }
+  const t = { bs: 0, usd: 0, eq: 0 }, td = { bs: 0, usd: 0, eq: 0 };
+  const filas = conF.map(x => {
+    const ok = x.conFalt.every(r => r.descuento), fd = ok ? [...new Set(x.conFalt.map(r => r.descuento.fechaDesc))].sort().map(fISO).join(", ") : "";
+    t.bs += x.bs; t.usd += x.usd; t.eq += x.eq; if (ok) { td.bs += x.bs; td.usd += x.usd; td.eq += x.eq; }
+    return `<div class="fd-row"><span>${ok ? "" : `<input type="checkbox" data-fd-dia="${x.dia}" aria-label="Marcar ${fISO(x.dia)}">`}</span>
+      <span><b>${fISO(x.dia)}</b><span class="fd-src">${[...x.src].join(" + ")}</span></span>
+      <span class="n neg">${x.bs ? f2(x.bs) + " Bs" : "—"}</span><span class="n neg">${x.usd ? "$" + f2(x.usd) : "—"}</span>
+      <span>${ok ? `<span class="fd-ok">✅ Descontado<br>${fd}<br><button type="button" data-fd-quitar="${x.dia}">Quitar</button></span>` : '<span class="fd-pend">⏳ Pendiente</span>'}</span></div>`;
+  }).join("");
+  const p = { bs: t.bs - td.bs, usd: t.usd - td.usd, eq: t.eq - td.eq };
+  const hayPend = conF.some(x => !x.conFalt.every(r => r.descuento));
+  out.innerHTML = `<div class="resumen" style="margin:10px 0">
+      <div>Faltante total<strong>${f2(t.bs)} Bs | $${f2(t.usd)}</strong><small>≈ $${f2(t.eq)}</small></div>
+      <div>Ya descontado<strong style="color:var(--success)">${f2(td.bs)} Bs | $${f2(td.usd)}</strong><small>≈ $${f2(td.eq)}</small></div>
+      <div>Por descontar<strong style="color:var(--danger)">${f2(p.bs)} Bs | $${f2(p.usd)}</strong><small>≈ $${f2(p.eq)}</small></div></div>
+    <div class="fd-tabla"><div class="fd-row fd-head"><span></span><span>Día</span><span class="n">Falta Bs</span><span class="n">Falta $</span><span>Descuento</span></div>${filas}
+    <div class="fd-row fd-tot"><span></span><span>TOTAL · ${pl(conF.length, "día", "días")}</span><span class="n">${f2(t.bs)} Bs</span><span class="n">$${f2(t.usd)}</span><span></span></div></div>
+    <p class="tasa-status">≈ $ = los Bs pasados a dólares con la tasa de cada cierre.${sinF ? " " + pl(sinF, "día", "días") + " sin faltante no aparece" + (sinF === 1 ? "" : "n") + "." : ""}</p>
+    ${hayPend ? `<div class="fd-desc"><label>Fecha en que se lo descontaste</label>
+      <div class="add-row"><input type="date" id="fd-fecha" value="${hoyISO()}" style="flex:1"></div>
+      <button type="button" class="action-btn" id="fd-todos" style="background:#fff;color:var(--primary);border:1px solid #aed6f1;margin-top:6px">☑️ Marcar todos los pendientes</button>
+      <button type="button" class="action-btn btn-primary" id="fd-guardar" style="margin-top:6px;background:var(--success)">💾 Guardar como descontado</button></div>` : ""}`;
+}
+$("ht-falt").onclick = () => { histTipo = "falt"; dibujar(); };
+["fd-desde", "fd-hasta"].forEach(id => $(id).addEventListener("change", () => dibujarFalt()));
+$("fd-out").addEventListener("click", async e => {
+  if (e.target.id === "fd-todos") { const cbs = [...$("fd-out").querySelectorAll("[data-fd-dia]")], todos = cbs.every(c => c.checked); cbs.forEach(c => { c.checked = !todos; }); return; }
+  const dias = diasFalt();
+  if (e.target.id === "fd-guardar") {
+    const sel = [...$("fd-out").querySelectorAll("[data-fd-dia]:checked")].map(c => c.dataset.fdDia), fecha = $("fd-fecha").value;
+    if (!sel.length) return alert("Marca los días que le descontaste.");
+    if (!fecha) return alert("Coloca la fecha del descuento.");
+    const ds = dias.filter(x => sel.includes(x.dia)), rs = ds.flatMap(x => x.conFalt.filter(r => !r.descuento));
+    const s = ds.reduce((t, x) => ({ bs: t.bs + x.bs, usd: t.usd + x.usd }), { bs: 0, usd: 0 });
+    if (!confirm(`¿Guardar como descontado a ${$("hist-cajero").value}?\n${pl(sel.length, "día", "días")}: ${f2(s.bs)} Bs | $${f2(s.usd)}\nFecha del descuento: ${fISO(fecha)}`)) return;
+    e.target.disabled = true; e.target.innerText = "Guardando...";
+    try { for (const r of rs) { const f = faltDe(r), n = await crearLigado(r, "descuento", { fechaDesc: fecha, bs: f.bs, usd: f.usd }); r.descuento = { fechaDesc: fecha, por: n.por, cuando: n.cuando }; } alert("✅ Guardado como descontado."); }
+    catch (er) { alert("❌ No se pudo guardar: " + er.message); }
+    dibujarFalt(); return;
+  }
+  const q = e.target.closest("[data-fd-quitar]");
+  if (q) { const x = dias.find(d => d.dia === q.dataset.fdQuitar); if (!x) return;
+    if (!confirm("¿Quitar el descuento del " + fISO(x.dia) + "? Vuelve a quedar pendiente.")) return;
+    try { for (const r of x.conFalt.filter(r => r.descuento)) { await crearLigado(r, "descuento", { anulado: true }); r.descuento = null; } }
+    catch (er) { alert("❌ No se pudo quitar: " + er.message); }
+    dibujarFalt(); }
+});
+
 function dibujarYArq() { dibujar(); if (arqAbierto) calcArq(arqAbierto); }
 $("ht-caja").onclick = () => { histTipo = "caja"; dibujar(); };
 $("ht-cashea").onclick = () => { histTipo = "cashea"; dibujar(); };
