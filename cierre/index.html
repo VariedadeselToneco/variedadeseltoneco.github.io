@@ -515,7 +515,7 @@ function calcular() {
   const bs = bsContado || avances ? +(bsContado - (bsContado ? fondoBs : 0) + avances).toFixed(2) : 0, efUsd = efUsdContado ? +(efUsdContado - fondoUsd).toFixed(2) : 0;
   const infoEf = (el, contado, fondo, neto, pre, suf) => { el.innerHTML = !fondo ? "" : !contado ? "Cuenta todo el efectivo de la gaveta, con el fondo incluido." : neto < 0 ? "⚠️ Contaste menos que el fondo (" + pre + f2(fondo) + suf + ")" : "Venta en efectivo: <b>" + pre + f2(contado) + suf + " − fondo " + pre + f2(fondo) + suf + " = " + pre + f2(neto) + suf + "</b>"; el.style.color = contado && neto < 0 ? "#c0392b" : ""; };
   infoEf($("ef-bs-info"), bsContado, fondoBs, bs - avances, "", " Bs");
-  if (avances) $("ef-bs-info").innerHTML += (fondoBs ? "<br>" : "") + "+ avances " + f2(avances) + " Bs = <b>" + f2(bs) + " Bs</b> de venta en efectivo"; infoEf($("ef-usd-info"), efUsdContado, fondoUsd, efUsd, "$", "");
+  /* Los avances no se muestran aquí: se ven en su barra plegable 💸 y en el arqueo */ infoEf($("ef-usd-info"), efUsdContado, fondoUsd, efUsd, "$", "");
   const sBs = punto + bs + transf + biopago, sUsd = cashea + zelle + efUsd;
   const totalBs = sBs + sUsd * tasa, totalUsd = tasa > 0 ? sBs / tasa + sUsd : sUsd;
   $("lbl-total-bs").innerText = f2(totalBs); $("lbl-total-usd").innerText = f2(totalUsd);
