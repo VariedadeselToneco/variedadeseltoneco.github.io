@@ -295,6 +295,7 @@ button:disabled{opacity:.6}
     <button type="button" class="tab-btn active" data-at="hist">Historial</button>
     <button type="button" class="tab-btn" data-at="users">Usuarios</button>
     <button type="button" class="tab-btn" data-at="cajas">Cajas</button>
+    <button type="button" class="tab-btn" data-at="cli">📇 Clientes</button>
   </div>
 
   <div id="a-hist">
@@ -345,6 +346,17 @@ button:disabled{opacity:.6}
     <label>Nueva caja</label>
     <div class="add-row"><input type="text" id="n-caja" placeholder="Ej. Caja 3"><button type="button" class="btn-add" id="btn-add-caja">+ Agregar</button></div>
     <div class="cards" id="lista-cajas"></div>
+  </div>
+
+  <div id="a-cli" class="hidden">
+    <div class="resumen" style="margin-top:0">
+      <div>Clientes<strong id="cli-n">0</strong></div>
+      <div>Nuevos sin descargar<strong id="cli-nuevos" style="color:var(--danger)">0</strong></div>
+    </div>
+    <button type="button" class="action-btn btn-primary" id="cli-bajar-nuevos" style="width:100%;background:#25d366">📲 Descargar solo los nuevos</button>
+    <button type="button" class="action-btn btn-primary" id="cli-bajar-todos" style="width:100%;margin-top:8px">📇 Descargar todos los contactos</button>
+    <p class="tasa-status" style="margin:8px 0 10px">Se descarga un archivo de contactos (.vcf). Ábrelo en tu teléfono y toca <b>Importar / Guardar</b>: quedan como <b>Cliente 1, Cliente 2…</b> y ya te aparecen en WhatsApp para escribirles. Los números salen de las ventas Cashea y de las transferencias.</p>
+    <div class="lista" id="cli-lista" style="max-height:none"></div>
   </div>
 </div>
 </div>
@@ -810,9 +822,56 @@ $("btn-volver").onclick = async () => { await cargarCajas(); pintarCajas(); rend
 document.querySelectorAll("[data-at]").forEach(b => (b.onclick = () => adminTab(b.dataset.at)));
 function adminTab(t) {
   document.querySelectorAll("[data-at]").forEach(b => b.classList.toggle("active", b.dataset.at === t));
-  ["hist", "users", "cajas"].forEach(x => show("a-" + x, x === t));
+  ["hist", "users", "cajas", "cli"].forEach(x => show("a-" + x, x === t));
+  if (t === "cli") cargarClientes();
   if (t === "hist") cargarHist(); if (t === "users") cargarUsuarios(); if (t === "cajas") pintarCajasAdmin();
 }
+
+/* ---------- CLIENTES: teléfonos de Cashea y transferencias, para guardarlos como contactos (solo administrador) ---------- */
+/* El número de cada cliente sale del orden en que apareció por primera vez, así "Cliente 5" es siempre el mismo */
+const KEY_CLI = "clientes_descargados";
+function telVE(t) {
+  let d = String(t || "").replace(/\D/g, "");
+  if (d.startsWith("0058")) d = d.slice(2);
+  if (d.startsWith("58") && d.length === 12) return "+" + d;
+  if (d.startsWith("0") && d.length === 11) return "+58" + d.slice(1);
+  if (d.length === 10 && d.startsWith("4")) return "+58" + d;
+  return d.length >= 7 ? (String(t).trim().startsWith("+") ? "+" : "") + d : "";
+}
+let clientes = [];
+function armarClientes() {
+  const ms = r => (r.creado && r.creado.toMillis ? r.creado.toMillis() : 0);
+  const ev = [];
+  hist.cashea.forEach(r => (r.items || []).forEach((it, i) => ev.push({ tlf: it.tlf, t: ms(r), i, dia: r.fecha || "", de: "Cashea" })));
+  hist.cierres.forEach(r => (r.transferencias || []).forEach((it, i) => ev.push({ tlf: it.tlf, t: ms(r), i, dia: r.fecha || "", de: "Transferencia " + (it.banco || "") })));
+  ev.sort((a, b) => a.t - b.t || a.i - b.i);
+  const m = new Map();
+  ev.forEach(e => { const n = telVE(e.tlf); if (!n) return;
+    const c = m.get(n); if (c) { c.veces++; c.ultimo = e.dia; c.de.add(e.de.split(" ")[0]); } else m.set(n, { tel: n, veces: 1, primero: e.dia, ultimo: e.dia, de: new Set([e.de.split(" ")[0]]) }); });
+  clientes = [...m.values()].map((c, i) => ({ ...c, n: i + 1, nombre: "Cliente " + (i + 1) }));
+}
+function pintarClientes() {
+  const ya = new Set(JSON.parse(localStorage.getItem(KEY_CLI) || "[]")), nuevos = clientes.filter(c => !ya.has(c.tel));
+  $("cli-n").innerText = clientes.length; $("cli-nuevos").innerText = nuevos.length;
+  $("cli-bajar-nuevos").disabled = !nuevos.length; $("cli-bajar-nuevos").style.opacity = nuevos.length ? "" : ".5";
+  $("cli-lista").innerHTML = clientes.length ? [...clientes].reverse().map(c => `<div class="item"><span><b>${esc(c.nombre)}</b> · ${esc(c.tel)}<br><small style="color:#7f8c8d">${[...c.de].join(" y ")} · ${c.veces} ${c.veces === 1 ? "vez" : "veces"} · último ${esc(c.ultimo)}</small></span>${ya.has(c.tel) ? '<small style="color:var(--success)">✓ descargado</small>' : '<small style="color:var(--danger);font-weight:bold">nuevo</small>'}</div>`).join("")
+    : '<div class="vacio">Todavía no hay teléfonos de clientes guardados en los cierres.</div>';
+}
+async function cargarClientes() {
+  $("cli-lista").innerHTML = '<div class="vacio">Cargando clientes...</div>';
+  await cargarHist(); armarClientes(); pintarClientes();
+}
+function bajarContactos(lista, nombreArchivo) {
+  if (!lista.length) return alert("No hay contactos para descargar.");
+  const vcf = lista.map(c => ["BEGIN:VCARD", "VERSION:3.0", "N:;" + c.nombre + ";;;", "FN:" + c.nombre, "TEL;TYPE=CELL:" + c.tel, "NOTE:Variedades El Toñeco - " + [...c.de].join(" y "), "END:VCARD"].join("\r\n")).join("\r\n") + "\r\n";
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([vcf], { type: "text/vcard;charset=utf-8" })); a.download = nombreArchivo;
+  document.body.appendChild(a); a.click(); a.remove();
+  const ya = new Set(JSON.parse(localStorage.getItem(KEY_CLI) || "[]")); lista.forEach(c => ya.add(c.tel)); localStorage.setItem(KEY_CLI, JSON.stringify([...ya]));
+  pintarClientes();
+  alert("✅ Se descargaron " + lista.length + " contacto" + (lista.length === 1 ? "" : "s") + ".\nAbre el archivo " + nombreArchivo + " en tu teléfono y toca Importar o Guardar.");
+}
+$("cli-bajar-nuevos").onclick = () => { const ya = new Set(JSON.parse(localStorage.getItem(KEY_CLI) || "[]")); bajarContactos(clientes.filter(c => !ya.has(c.tel)), "Clientes_nuevos_" + hoyISO() + ".vcf"); };
+$("cli-bajar-todos").onclick = () => bajarContactos(clientes, "Clientes_todos_" + hoyISO() + ".vcf");
 
 /* Historial */
 async function cargarHist() {
