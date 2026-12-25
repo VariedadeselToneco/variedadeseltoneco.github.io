@@ -565,7 +565,7 @@ function renderAvances() {
 function addAvance() {
   const m = parseFloat($("avance-monto").value.replace(",", ".")) || 0;
   if (m <= 0) return alert("Escribe el monto del avance en Bs.");
-  const l = getAv(); l.push({ hora: new Date().toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }), monto: m });
+  const l = getAv(), it = nuevoItem({ hora: new Date().toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }), monto: m }); l.push(it); nubeAlta("av", it);
   setAv(l); $("avance-monto").value = ""; $("avance-monto").focus(); renderAvances();
 }
 /* ---------- TRANSFERENCIAS RECIBIDAS (Bs): monto, teléfono y banco; el total va solo a la casilla Transferencia ---------- */
@@ -592,15 +592,15 @@ function addTransf() {
   if (m <= 0) { $("tr-monto").focus(); return alert("Escribe el monto de la transferencia en Bs."); }
   if (tlf.length < 10) { $("tr-tlf").focus(); return alert("Escribe el teléfono completo (ej: 04141234567)."); }
   if (!banco) { $("tr-banco").focus(); return alert("Escoge el banco al que transfirió."); }
-  const l = getTr(); l.push({ hora: new Date().toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }), monto: m, tlf, banco });
+  const l = getTr(), it = nuevoItem({ hora: new Date().toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }), monto: m, tlf, banco }); l.push(it); nubeAlta("tr", it);
   setTr(l); $("tr-monto").value = ""; $("tr-tlf").value = ""; $("tr-banco").value = ""; $("tr-monto").focus(); renderTransf();
 }
 $("btn-add-tr").onclick = addTransf;
-$("tr-lista").onclick = e => { const b = e.target.closest("[data-tr]"); if (!b || !confirm("¿Quitar esta transferencia?")) return; const l = getTr(); l.splice(+b.dataset.tr, 1); setTr(l); renderTransf(); };
+$("tr-lista").onclick = e => { const b = e.target.closest("[data-tr]"); if (!b || !confirm("¿Quitar esta transferencia?")) return; const l = getTr(); nubeBaja("tr", l.splice(+b.dataset.tr, 1)[0]); setTr(l); renderTransf(); };
 
 $("btn-add-avance").onclick = addAvance;
 $("avance-monto").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addAvance(); } };
-$("avances-lista").onclick = e => { const b = e.target.closest("[data-av]"); if (!b || !confirm("¿Quitar este avance?")) return; const l = getAv(); l.splice(+b.dataset.av, 1); setAv(l); renderAvances(); renderTransf(); };
+$("avances-lista").onclick = e => { const b = e.target.closest("[data-av]"); if (!b || !confirm("¿Quitar este avance?")) return; const l = getAv(); nubeBaja("av", l.splice(+b.dataset.av, 1)[0]); setAv(l); renderAvances(); renderTransf(); };
 
 /* ---------- APERTURA DE CAJA ----------
    Se guarda en la colección "cierres" con tipo "apertura" (una por caja y día).
@@ -621,6 +621,48 @@ function pintarApertura() {
   $("fondo-bs").value = f2(apertura ? apertura.fondoBs : 0); $("fondo-usd").value = f2(apertura ? apertura.fondoUsd : 0);
   calcular(); calcFalt();
 }
+/* ---------- NUBE: avances, transferencias y Cashea del día se guardan al momento en la nube ----------
+   Así, si el cajero cambia de computadora y entra con su usuario, sigue donde iba.
+   Las reglas no dejan modificar registros, por eso cada alta, baja o cierre es un registro nuevo (tipo "mov") */
+const LST = {
+  av: { get: () => getAv(), set: a => setAv(a), grupo: "general", porDia: true },
+  tr: { get: () => getTr(), set: a => setTr(a), grupo: "general", porDia: true },
+  ca: { get: () => getL(), set: a => setL(a), grupo: "ca", porDia: false }
+};
+const nuevoItem = o => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ts: Date.now(), ...o, sync: false });
+async function subirMov(datos) {
+  await addDoc(collection(db, "cierres"), { tipo: "mov", caja: $("caja").value, dia: diaSel(), uid: perfil.uid, cajero: perfil.nombre, ts: Date.now(), ...datos, creado: serverTimestamp() });
+}
+async function nubeAlta(lista, it) {
+  try { const { sync, ...item } = it; await subirMov({ lista, item });
+    const L = LST[lista], l = L.get(), x = l.find(y => y.id === it.id); if (x) { x.sync = true; L.set(l); } }
+  catch (e) { /* sin internet: queda en este equipo y se sube en la próxima sincronización */ }
+}
+function nubeBaja(lista, it) { if (it && it.id) subirMov({ lista, anula: it.id }).catch(() => {}); }
+function nubeCorte(grupo) { subirMov({ lista: "corte", grupo }).catch(() => {}); }
+function aplicarMovs(docs, caja, dia) {
+  const movs = docs.filter(r => r.tipo === "mov" && r.caja === caja);
+  let cambio = false;
+  Object.entries(LST).forEach(([k, L]) => {
+    const deEste = r => !L.porDia || r.dia === dia;
+    const corte = Math.max(0, ...movs.filter(r => r.lista === "corte" && r.grupo === L.grupo && deEste(r)).map(r => +r.ts || 0));
+    const anul = new Set(movs.filter(r => r.lista === k && r.anula).map(r => r.anula));
+    const srv = movs.filter(r => r.lista === k && r.item && deEste(r) && (+r.item.ts || +r.ts) > corte && !anul.has(r.item.id)).map(r => ({ ...r.item, sync: true }));
+    const ids = new Set(srv.map(x => x.id)), loc = L.get();
+    const pend = [];
+    loc.forEach(x => {
+      if (!x.id) { x.id = nuevoItem({}).id; x.ts = x.ts || Date.now(); x.sync = false; }
+      if (ids.has(x.id) || anul.has(x.id) || (x.ts || 0) <= corte) return;
+      if (!x.sync) pend.push(x);
+    });
+    const nueva = [...srv, ...pend].sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    if (JSON.stringify(nueva) !== JSON.stringify(loc)) { L.set(nueva); cambio = true; }
+    pend.forEach(x => nubeAlta(k, x));
+  });
+  if (cambio) { renderAvances(); renderTransf(); renderCashea(); }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && perfil) cargarApertura(); });
+
 async function cargarApertura() {
   if (!perfil) return;
   const n = ++apeReq, caja = $("caja").value, dia = diaSel(), k = keyA();
@@ -631,6 +673,7 @@ async function cargarApertura() {
     if (n !== apeReq) return;
     let a = null;
     s.forEach(d => { const r = d.data(); if (r.tipo === "apertura" && r.caja === caja && diaISO(r) === dia) a = { id: d.id, ...r }; });
+    aplicarMovs(s.docs ? s.docs.map(d => d.data()) : [], caja, dia);
     if (a) { delete a.creado; apertura = a; localStorage.setItem(k, JSON.stringify(a)); pintarApertura(); }
   } catch (e) { /* sin internet: queda la copia de este equipo */ }
 }
@@ -681,7 +724,7 @@ $("btn-guardar").onclick = async function () {
     alert("✅ Cierre general guardado" + (fechaElegida() ? " con fecha " + fechaCierre() : "") + ".");
     document.querySelectorAll(".calc").forEach(el => { if (el.id !== "cashea") el.value = "0"; });
     document.querySelectorAll(".falt-sist").forEach(el => (el.value = ""));
-    setAv([]); renderAvances(); setTr([]); renderTransf();
+    setAv([]); renderAvances(); setTr([]); renderTransf(); nubeCorte("general");
     guardarSistema(); renderCashea(); calcFalt(); calcular();
   } catch (e) { alert("❌ Error: " + e.message); }
   this.disabled = false; this.innerText = "☁️ Guardar Cierre";
@@ -768,13 +811,13 @@ function renderCashea() {
   calcular(); calcFalt();
   return { lista, bruto, comision, netoUsd, tasa, netoBs };
 }
-$("cashea-lista").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; const l = getL(); l.splice(+b.dataset.i, 1); setL(l); renderCashea(); };
+$("cashea-lista").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; const l = getL(); nubeBaja("ca", l.splice(+b.dataset.i, 1)[0]); setL(l); renderCashea(); };
 function addCashea() {
   const m = parseFloat($("cashea-monto").value.replace(",", ".")) || 0;
   if (m <= 0) return alert("Ingrese un monto válido en $.");
   const tlf = $("cashea-tlf").value.replace(/[^\d+]/g, "");
   if (tlf.length < 7) return alert("Ingrese el teléfono del cliente que pagó con Cashea (Ej. 04141234567).");
-  const l = getL(); l.push({ hora: new Date().toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }), monto: m, tlf });
+  const l = getL(), it = nuevoItem({ hora: new Date().toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }), monto: m, tlf }); l.push(it); nubeAlta("ca", it);
   setL(l); $("cashea-monto").value = ""; $("cashea-tlf").value = ""; $("cashea-monto").focus(); renderCashea();
 }
 $("btn-add-cashea").onclick = addCashea;
@@ -799,7 +842,7 @@ $("btn-guardar-cashea").onclick = async function () {
   this.disabled = true; this.innerText = "Guardando...";
   try {
     await addDoc(collection(db, "cashea"), { ...extraFecha(), fecha: fechaCierre(), caja, cajero: perfil.nombre, uid: perfil.uid, ventas: c.lista.length, bruto: c.bruto, comision: c.comision, neto: c.netoUsd, tasa: c.tasa, netoBs: c.netoBs, items: c.lista, creado: serverTimestamp() });
-    alert("✅ Cierre de Cashea guardado" + (fechaElegida() ? " con fecha " + fechaCierre() : "") + "."); setL([]); if (fechaElegida()) cargarCasheaDia(); else renderCashea();
+    alert("✅ Cierre de Cashea guardado" + (fechaElegida() ? " con fecha " + fechaCierre() : "") + "."); setL([]); nubeCorte("ca"); if (fechaElegida()) cargarCasheaDia(); else renderCashea();
   } catch (e) { alert("❌ Error: " + e.message); }
   this.disabled = false; this.innerText = "☁️ Guardar Cierre";
 };
